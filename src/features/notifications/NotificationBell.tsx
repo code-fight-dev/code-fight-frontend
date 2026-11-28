@@ -22,6 +22,7 @@ export function NotificationBell() {
   const root = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | null>(null);
   const mutation = useRef(false);
+  const inbox = useRef<{ page: NotificationPage; loadedOlder: boolean } | null>(null);
   const [page, setPage] = useState<NotificationPage | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,14 +33,29 @@ export function NotificationBell() {
     const controller = new AbortController();
     active.current = controller;
     try {
-      const next = await getNotifications(controller.signal, before);
+      const current = inbox.current;
+      let next = await getNotifications(controller.signal, before);
+      if (before && current?.page.nextCursor === before) {
+        next = { ...next, items: [...current.page.items, ...next.items] };
+      } else if (!before && current?.loadedOlder) {
+        const oldest = current.page.items.at(-1)?.id;
+        const items = [...next.items];
+        let segment = next;
+        // New arrivals can shift page boundaries. Refresh through the previously
+        // loaded history so read states update without dropping older items.
+        while (segment.nextCursor && !segment.items.some((item) => item.id === oldest)) {
+          segment = await getNotifications(controller.signal, segment.nextCursor);
+          items.push(...segment.items);
+        }
+        next = { ...next, items, nextCursor: segment.nextCursor };
+      }
       if (controller.signal.aborted) return;
       setError("");
-      setPage((current) =>
-        before && current?.nextCursor === before
-          ? { ...next, items: [...current.items, ...next.items] }
-          : next,
-      );
+      inbox.current = {
+        page: next,
+        loadedOlder: Boolean(before || current?.loadedOlder),
+      };
+      setPage(next);
     } catch {
       if (!controller.signal.aborted)
         setError("Could not load notifications. Try refreshing.");

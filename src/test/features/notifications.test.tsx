@@ -71,3 +71,60 @@ test("refreshes the signed-in inbox on an event and keeps read notifications in 
   unmount();
   expect(close).toHaveBeenCalledOnce();
 });
+
+test("refreshes all loaded pages without resetting the history cursor", async () => {
+  const get = vi.mocked(getNotifications);
+  function item(id: string) {
+    return {
+      id,
+      title: id,
+      kind: "test",
+      message: "Notification",
+      href: "/arena",
+      createdAt: "2026-11-24T19:00:00Z",
+      deadlineAt: null,
+      readAt: null,
+    };
+  }
+  const first = item("First notification");
+  const second = item("Older notification");
+  get.mockImplementation(async (_, cursor) => ({
+    items: cursor ? [second] : [first],
+    unread: 2,
+    nextCursor: cursor ? "older-cursor" : "first-cursor",
+  }));
+  const user = userEvent.setup();
+  render(<NotificationBell />);
+  await user.click(
+    await screen.findByRole("button", { name: "Notifications, 2 unread" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Load older notifications" }));
+  await screen.findByRole("link", { name: /Older notification/ });
+
+  const newest = item("New notification");
+  get.mockImplementation(async (_, cursor) => {
+    if (cursor === "new-cursor") {
+      return { items: [first], unread: 2, nextCursor: "first-cursor" };
+    }
+    if (cursor === "first-cursor") {
+      return {
+        items: [{ ...second, readAt: "2026-11-24T19:01:00Z" }],
+        unread: 2,
+        nextCursor: "older-cursor",
+      };
+    }
+    if (cursor === "older-cursor") {
+      return { items: [item("Oldest notification")], unread: 2, nextCursor: null };
+    }
+    return { items: [newest], unread: 2, nextCursor: "new-cursor" };
+  });
+  act(() => window.dispatchEvent(new Event("focus")));
+  await screen.findByRole("link", { name: /New notification/ });
+  const older = screen.getByRole("link", { name: /Older notification/ });
+  expect(older).toBeVisible();
+  expect(older).not.toHaveAccessibleName(/Unread:/);
+  expect(screen.getAllByRole("link")).toHaveLength(3);
+  await user.click(screen.getByRole("button", { name: "Load older notifications" }));
+  await screen.findByRole("link", { name: /Oldest notification/ });
+  expect(get).toHaveBeenLastCalledWith(expect.any(AbortSignal), "older-cursor");
+});

@@ -110,6 +110,7 @@ export function ArenaMatchRoomPageView({ matchId }: Props) {
   const opponentId = isPlayer1 ? match.player2Id : match.player1Id;
   if (match.status === "pending") {
     const viewerReady = isPlayer1 ? match.player1Ready : match.player2Ready;
+    const readyDeadlineAt = match.readyDeadlineAt;
     async function confirmReady() {
       setIsAccepting(true);
       setAcceptError("");
@@ -134,6 +135,17 @@ export function ArenaMatchRoomPageView({ matchId }: Props) {
                 ? "Waiting for your opponent."
                 : "Confirm readiness to join the match."}
             </p>
+            {readyDeadlineAt && (
+              <p>
+                Ready by{" "}
+                <time dateTime={readyDeadlineAt}>
+                  {new Intl.DateTimeFormat(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "medium",
+                  }).format(new Date(readyDeadlineAt))}
+                </time>
+              </p>
+            )}
             {!viewerReady && (
               <Button disabled={isAccepting} onClick={() => void confirmReady()}>
                 {isAccepting ? "Confirming…" : "Confirm readiness"}

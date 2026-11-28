@@ -190,6 +190,7 @@ export function parseMatchFromSnakeCase(value: unknown): Match | null {
   const startedAt = readOptionalString(value.started_at);
   const finishedAt = readOptionalString(value.finished_at);
   const expiresAt = readOptionalString(value.expires_at);
+  const readyDeadlineAt = readOptionalString(value.ready_deadline_at);
 
   return {
     id,
@@ -221,6 +222,9 @@ export function parseMatchFromSnakeCase(value: unknown): Match | null {
     ...(startedAt ? { startedAt } : {}),
     ...(finishedAt ? { finishedAt } : {}),
     ...(expiresAt ? { expiresAt } : {}),
+    ...(readyDeadlineAt && Number.isFinite(Date.parse(readyDeadlineAt))
+      ? { readyDeadlineAt }
+      : {}),
     createdAt,
     updatedAt,
   };

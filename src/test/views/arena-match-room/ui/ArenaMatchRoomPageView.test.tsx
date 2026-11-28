@@ -174,6 +174,22 @@ describe("views/arena-match-room/ui/ArenaMatchRoomPageView", () => {
     expect(pageViewMocks.startMatch).toHaveBeenCalledWith("match-1");
   });
 
+  it.each(["2026-05-24T10:00:30Z", "2026-05-24T10:15:00Z"])(
+    "renders the readiness deadline sent by Backend (%s)",
+    (readyDeadlineAt) => {
+      pageViewMocks.useArenaRoomState.mockReturnValue(
+        createReadyState({
+          match: createArenaMatchFixture({ status: "pending", readyDeadlineAt }),
+        }),
+      );
+      renderPageView();
+      expect(screen.getByText(/Ready by/).querySelector("time")).toHaveAttribute(
+        "datetime",
+        readyDeadlineAt,
+      );
+    },
+  );
+
   it("renders loading skeleton while room state is loading", () => {
     pageViewMocks.useArenaRoomState.mockReturnValue(
       createReadyState({
