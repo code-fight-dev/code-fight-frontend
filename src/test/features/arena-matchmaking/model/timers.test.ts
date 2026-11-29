@@ -38,6 +38,19 @@ describe("getSearchElapsedSeconds", () => {
 });
 
 describe("getAcceptRemainingSeconds", () => {
+  it.each([
+    ["ordinary duel", "2026-05-24T10:01:30.000Z", 30],
+    ["tournament duel", "2026-05-24T10:15:00.000Z", 840],
+  ])("uses the Backend deadline for a %s", (_, readyDeadlineAt, remaining) => {
+    const match = createMatchFixture({
+      createdAt: "2026-05-24T10:00:00.000Z",
+      readyDeadlineAt,
+    });
+    expect(getAcceptRemainingSeconds(Date.parse("2026-05-24T10:01:00Z"), match)).toBe(
+      remaining,
+    );
+  });
+
   it("returns full accept window when match is missing or not pending", () => {
     expect(getAcceptRemainingSeconds(Date.now(), null)).toBe(ACCEPT_WINDOW_SECONDS);
     expect(

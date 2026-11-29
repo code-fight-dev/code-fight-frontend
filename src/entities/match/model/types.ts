@@ -46,6 +46,7 @@ export type Match = {
   startedAt?: string;
   finishedAt?: string;
   expiresAt?: string;
+  readyDeadlineAt?: string;
   createdAt: string;
   updatedAt: string;
 };

@@ -22,6 +22,13 @@ export function getAcceptRemainingSeconds(now: number, currentMatch: Match | nul
     return ACCEPT_WINDOW_SECONDS;
   }
 
+  if (currentMatch.readyDeadlineAt) {
+    return Math.max(
+      0,
+      Math.ceil((Date.parse(currentMatch.readyDeadlineAt) - now) / 1000),
+    );
+  }
+
   const createdAt = Date.parse(currentMatch.createdAt);
   if (!Number.isFinite(createdAt)) {
     return ACCEPT_WINDOW_SECONDS;
