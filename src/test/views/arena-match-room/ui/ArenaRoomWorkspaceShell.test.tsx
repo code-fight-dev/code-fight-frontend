@@ -97,6 +97,22 @@ function renderWorkspace(overrides: Partial<Props> = {}) {
 }
 
 describe("views/arena-match-room/ui/ArenaRoomWorkspaceShell", () => {
+  it("uses Java mode and Main.java in the shared arena workspace", () => {
+    renderWorkspace({
+      challenge: createChallengeFixture({ supportedLanguages: ["java"] }),
+      selectedLanguage: "java",
+      currentCode: "public class Main {}",
+    });
+
+    expect(workspaceMocks.ArenaCodeEditorPanel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        language: "java",
+        value: "public class Main {}",
+        fileName: "Main.java",
+      }),
+    );
+  });
+
   it("renders language selector, editor panel and testcase panel", () => {
     const { props } = renderWorkspace();
 
