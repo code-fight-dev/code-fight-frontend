@@ -5,6 +5,7 @@ export type ChallengeLanguage =
   | "javascript"
   | "python"
   | "java"
+  | "csharp"
   | "cpp"
   | "go"
   | "rust"

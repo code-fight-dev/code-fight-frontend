@@ -10,16 +10,51 @@ const javaStarter = `public class Main {
     }
 }`;
 
-function createCatalogChallenge(languageVersion = "21") {
+const runtimes = [
+  {
+    language: "java",
+    label: "Java",
+    version: "21",
+    otherVersion: "25",
+    starter: javaStarter,
+    invalidSource: "public class Main { invalid syntax }",
+    diagnostic: "Main.java:1: error: ';' expected",
+  },
+  {
+    language: "csharp",
+    label: "C#",
+    version: "12.0",
+    otherVersion: "13.0",
+    starter: `using System;
+class Program {
+    static string Solve(string input) {
+        return "";
+    }
+    static void Main() {
+        Console.Write(Solve(Console.In.ReadToEnd()));
+    }
+}`,
+    invalidSource: "class Program { invalid syntax }",
+    diagnostic: "Program.cs(1,32): error CS1002: ; expected",
+  },
+] as const;
+
+type Runtime = (typeof runtimes)[number];
+
+function createCatalogChallenge(
+  runtime: Runtime,
+  languageVersion: string = runtime.version,
+) {
   const challenge = parseChallengeFromTaskPayload({
-    id: "task-java",
+    id: `challenge-${runtime.language}`,
+    taskId: `task-${runtime.language}`,
     slug: "mirror-log",
     title: "Mirror Log",
-    supportedLanguages: ["typescript", "java"],
-    languageVersions: { typescript: "5.9.3", java: languageVersion },
+    supportedLanguages: ["typescript", runtime.language],
+    languageVersions: { typescript: "5.9.3", [runtime.language]: languageVersion },
     starterCodeByLanguage: {
       typescript: "function solve(input: string) { return input; }",
-      java: javaStarter,
+      [runtime.language]: runtime.starter,
     },
   });
 
@@ -27,46 +62,47 @@ function createCatalogChallenge(languageVersion = "21") {
   return challenge;
 }
 
-describe("Java challenge workspace flow", () => {
+describe.each(runtimes)("$label challenge workspace flow", (runtime) => {
+  const { language, starter } = runtime;
   afterEach(() => vi.unstubAllGlobals());
 
   it("loads the catalog starter and preserves each language's draft", () => {
-    const challenge = createCatalogChallenge();
+    const challenge = createCatalogChallenge(runtime);
     const { result } = renderHook(() => useChallengeWorkspaceState(challenge));
     const typescriptDraft = "function solve() { return 42; }";
-    const javaDraft = javaStarter.replace('return "";', "return input;");
+    const draft = starter.replace('return "";', "return input;");
 
     act(() => result.current.handleCodeChange(typescriptDraft));
-    act(() => result.current.handleLanguageChange("java"));
-    expect(result.current.currentCode).toBe(javaStarter);
+    act(() => result.current.handleLanguageChange(language));
+    expect(result.current.currentCode).toBe(starter);
 
-    act(() => result.current.handleCodeChange(javaDraft));
+    act(() => result.current.handleCodeChange(draft));
     act(() => result.current.handleLanguageChange("typescript"));
     expect(result.current.currentCode).toBe(typescriptDraft);
-    act(() => result.current.handleLanguageChange("java"));
-    expect(result.current.currentCode).toBe(javaDraft);
-    expect(challenge.starterCodeByLanguage.java).toBe(javaStarter);
+    act(() => result.current.handleLanguageChange(language));
+    expect(result.current.currentCode).toBe(draft);
+    expect(challenge.starterCodeByLanguage[language]).toBe(starter);
   });
 
   it.each([
-    ["run", "accepted", "21"],
-    ["submit", "accepted", "25"],
-    ["run", "compile_error", "25"],
-    ["submit", "compile_error", "21"],
+    ["run", "accepted", runtime.version],
+    ["submit", "accepted", runtime.otherVersion],
+    ["run", "compile_error", runtime.otherVersion],
+    ["submit", "compile_error", runtime.version],
   ] as const)(
-    "sends the catalog Java identifier and version through %s and retains %s",
+    "sends the catalog identifier and version through %s and retains %s",
     async (action, verdict, languageVersion) => {
-      const challenge = createCatalogChallenge(languageVersion);
+      const challenge = createCatalogChallenge(runtime, languageVersion);
       const sourceCode =
         verdict === "accepted"
-          ? javaStarter.replace('return "";', "return input;")
-          : "public class Main { invalid syntax }";
-      const fetchMock = vi.fn().mockResolvedValue(
+          ? starter.replace('return "";', "return input;")
+          : runtime.invalidSource;
+      const fetchMock = vi.fn().mockImplementation(async () =>
         Response.json({
-          id: "execution-java",
+          id: `execution-${language}`,
           task_id: challenge.taskId,
           user_id: "user-java",
-          language: "java",
+          language,
           language_version: languageVersion,
           source_code: sourceCode,
           status: "finished",
@@ -78,14 +114,13 @@ describe("Java challenge workspace flow", () => {
           created_at: "2026-11-29T12:00:00Z",
           updated_at: "2026-11-29T12:00:01Z",
           test_results: [],
-          stderr_truncated:
-            verdict === "compile_error" ? "Main.java:1: error: ';' expected" : "",
+          stderr_truncated: verdict === "compile_error" ? runtime.diagnostic : "",
         }),
       );
       vi.stubGlobal("fetch", fetchMock);
 
       const { result } = renderHook(() => useChallengeWorkspaceState(challenge));
-      act(() => result.current.handleLanguageChange("java"));
+      act(() => result.current.handleLanguageChange(language));
       act(() => {
         result.current.handleCodeChange(sourceCode);
         result.current.setCustomInput("echo this input");
@@ -94,13 +129,15 @@ describe("Java challenge workspace flow", () => {
 
       await waitFor(() => expect(result.current.isBusy).toBe(false));
 
-      const [url, request] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(url).toMatch(
-        new RegExp(`/api/tasks/task-java/${action === "run" ? "runs" : "submissions"}$`),
+      const endpoint = `/api/tasks/${challenge.taskId}/${action === "run" ? "runs" : "submissions"}`;
+      const executionRequests = fetchMock.mock.calls.filter(
+        ([url]) => typeof url === "string" && url.endsWith(endpoint),
       );
+      expect(executionRequests).toHaveLength(1);
+      const [, request] = executionRequests[0] as [string, RequestInit];
       expect(request).toMatchObject({ method: "POST", credentials: "include" });
       expect(JSON.parse(request.body as string)).toEqual({
-        language: "java",
+        language,
         language_version: languageVersion,
         source_code: sourceCode,
         ...(action === "run" ? { custom_test: { input: "echo this input" } } : {}),
@@ -110,11 +147,11 @@ describe("Java challenge workspace flow", () => {
         verdict === "accepted" ? "Verdict: Accepted" : "Verdict: Compile Error",
       );
       if (verdict === "compile_error") {
-        expect(result.current.outputMessage).toContain("Main.java:1: error");
+        expect(result.current.outputMessage).toContain(runtime.diagnostic);
       }
       if (action === "submit") {
         expect(result.current.submissions[0]).toMatchObject({
-          language: "java",
+          language,
           verdict,
         });
       }
@@ -122,14 +159,14 @@ describe("Java challenge workspace flow", () => {
   );
 
   it.each(["run", "submit"] as const)(
-    "does not %s Java without a catalog runtime version",
+    "does not %s without a catalog runtime version",
     (action) => {
-      const challenge = createCatalogChallenge("");
+      const challenge = createCatalogChallenge(runtime, "");
       const fetchMock = vi.fn();
       vi.stubGlobal("fetch", fetchMock);
       const { result } = renderHook(() => useChallengeWorkspaceState(challenge));
 
-      act(() => result.current.handleLanguageChange("java"));
+      act(() => result.current.handleLanguageChange(language));
       act(() => result.current.handleAction(action));
 
       expect(fetchMock).not.toHaveBeenCalled();

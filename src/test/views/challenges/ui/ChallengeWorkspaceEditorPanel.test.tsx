@@ -73,6 +73,7 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
   it.each([
     { language: "typescript", code: "const answer = 42;", fileName: "solution.ts" },
     { language: "java", code: "public class Main {}", fileName: "Main.java" },
+    { language: "csharp", code: "class Program {}", fileName: "Program.cs" },
   ] as const)(
     "wires the $language editor and workspace actions",
     ({ language, code, fileName }) => {
@@ -85,7 +86,7 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
           customInput="input"
           executionStatus="idle"
           isBusy={false}
-          languages={["typescript", "python", "java"]}
+          languages={["typescript", "python", "java", "csharp"]}
           outputMessage="Ready"
           selectedLanguage={language}
           testCases={[
