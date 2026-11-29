@@ -128,3 +128,51 @@ test("refreshes all loaded pages without resetting the history cursor", async ()
   await screen.findByRole("link", { name: /Oldest notification/ });
   expect(get).toHaveBeenLastCalledWith(expect.any(AbortSignal), "older-cursor");
 });
+
+test("queues a focus refresh while the user is loading older notifications", async () => {
+  const get = vi.mocked(getNotifications);
+  const olderCursor = "older";
+  const blankPage = { items: [], unread: 0, nextCursor: olderCursor };
+  let resolveOlder!: () => void;
+  const olderResponse = new Promise<Awaited<ReturnType<typeof getNotifications>>>(
+    (resolve) => {
+      resolveOlder = () =>
+        resolve({
+          unread: 0,
+          nextCursor: null,
+          items: [
+            {
+              id: "older-notice",
+              kind: "test",
+              title: "Older notification",
+              message: "Notification",
+              href: "/arena",
+              createdAt: "2026-11-24T19:00:00Z",
+              deadlineAt: null,
+              readAt: null,
+            },
+          ],
+        });
+    },
+  );
+  get.mockImplementation(async (_, cursor) =>
+    cursor === olderCursor ? olderResponse : blankPage,
+  );
+  const user = userEvent.setup();
+  render(<NotificationBell />);
+  await user.click(screen.getByRole("button", { name: "Notifications" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Load older notifications" }),
+  );
+  const signal = get.mock.calls.at(-1)?.[0];
+  expect(get).toHaveBeenLastCalledWith(signal, olderCursor);
+  const callsBeforeFocus = get.mock.calls.length;
+
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(get).toHaveBeenCalledTimes(callsBeforeFocus);
+  expect(signal?.aborted).toBe(false);
+
+  resolveOlder();
+  expect(await screen.findByRole("link", { name: /Older notification/ })).toBeVisible();
+  await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(callsBeforeFocus));
+});

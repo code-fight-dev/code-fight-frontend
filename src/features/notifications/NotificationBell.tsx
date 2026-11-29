@@ -21,6 +21,8 @@ export function NotificationBell() {
   const regionId = useId();
   const root = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | null>(null);
+  const loadingOlder = useRef(false);
+  const refreshQueued = useRef(false);
   const mutation = useRef(false);
   const inbox = useRef<{ page: NotificationPage; loadedOlder: boolean } | null>(null);
   const [page, setPage] = useState<NotificationPage | null>(null);
@@ -28,7 +30,13 @@ export function NotificationBell() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const refresh = useCallback(async (before?: string) => {
+  const refresh = useCallback(async function refreshNotifications(before?: string) {
+    if (!before && active.current) {
+      refreshQueued.current = true;
+      return;
+    }
+    if (loadingOlder.current) return;
+    loadingOlder.current = before !== undefined;
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
@@ -43,7 +51,12 @@ export function NotificationBell() {
         let segment = next;
         // New arrivals can shift page boundaries. Refresh through the previously
         // loaded history so read states update without dropping older items.
+        const visited = new Set<string>();
         while (segment.nextCursor && !segment.items.some((item) => item.id === oldest)) {
+          if (controller.signal.aborted) return;
+          if (visited.has(segment.nextCursor))
+            throw new Error("Repeated notification cursor");
+          visited.add(segment.nextCursor);
           segment = await getNotifications(controller.signal, segment.nextCursor);
           items.push(...segment.items);
         }
@@ -60,7 +73,14 @@ export function NotificationBell() {
       if (!controller.signal.aborted)
         setError("Could not load notifications. Try refreshing.");
     } finally {
-      if (active.current === controller) active.current = null;
+      if (active.current === controller) {
+        active.current = null;
+        loadingOlder.current = false;
+        if (refreshQueued.current) {
+          refreshQueued.current = false;
+          void refreshNotifications();
+        }
+      }
     }
   }, []);
 
@@ -85,6 +105,9 @@ export function NotificationBell() {
       window.removeEventListener("focus", update);
       window.clearInterval(timer);
       active.current?.abort();
+      active.current = null;
+      loadingOlder.current = false;
+      refreshQueued.current = false;
     };
   }, [refresh]);
 
