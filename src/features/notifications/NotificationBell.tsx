@@ -37,7 +37,10 @@ export function NotificationBell() {
     }
     if (loadingOlder.current) return;
     loadingOlder.current = before !== undefined;
-    active.current?.abort();
+    if (active.current) {
+      refreshQueued.current = true;
+      active.current.abort();
+    }
     const controller = new AbortController();
     active.current = controller;
     try {
