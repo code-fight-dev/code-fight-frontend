@@ -24,6 +24,7 @@ export const PROGRAMMING_LANGUAGES = [
     label: "Java",
     monacoLanguage: "java",
     extension: "java",
+    fileName: "Main.java",
   },
   {
     id: "cpp",

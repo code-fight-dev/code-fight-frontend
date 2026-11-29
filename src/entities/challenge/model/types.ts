@@ -200,4 +200,5 @@ export type ChallengeLanguageMeta = {
   label: string;
   monacoLanguage: string;
   extension: string;
+  fileName?: string;
 };

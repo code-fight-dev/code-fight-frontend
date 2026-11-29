@@ -70,53 +70,59 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
     vi.clearAllMocks();
   });
 
-  it("renders testcases tab branch and wires language/action/editor handlers", () => {
-    const onAction = vi.fn();
-    const onWorkspaceTabChange = vi.fn();
+  it.each([
+    { language: "typescript", code: "const answer = 42;", fileName: "solution.ts" },
+    { language: "java", code: "public class Main {}", fileName: "Main.java" },
+  ] as const)(
+    "wires the $language editor and workspace actions",
+    ({ language, code, fileName }) => {
+      const onAction = vi.fn();
+      const onWorkspaceTabChange = vi.fn();
 
-    render(
-      <ChallengeWorkspaceEditorPanel
-        code="const answer = 42;"
-        customInput="input"
-        executionStatus="idle"
-        isBusy={false}
-        languages={["typescript", "python"]}
-        outputMessage="Ready"
-        selectedLanguage="typescript"
-        testCases={[
-          { name: "Case 1", input: "1", expectedOutput: "2" },
-          { name: "Case 2", input: "3", expectedOutput: "4" },
-        ]}
-        workspaceTab="testcases"
-        onAction={onAction}
-        onCodeChange={vi.fn()}
-        onCustomInputChange={vi.fn()}
-        onLanguageChange={vi.fn()}
-        onWorkspaceTabChange={onWorkspaceTabChange}
-      />,
-    );
+      render(
+        <ChallengeWorkspaceEditorPanel
+          code={code}
+          customInput="input"
+          executionStatus="idle"
+          isBusy={false}
+          languages={["typescript", "python", "java"]}
+          outputMessage="Ready"
+          selectedLanguage={language}
+          testCases={[
+            { name: "Case 1", input: "1", expectedOutput: "2" },
+            { name: "Case 2", input: "3", expectedOutput: "4" },
+          ]}
+          workspaceTab="testcases"
+          onAction={onAction}
+          onCodeChange={vi.fn()}
+          onCustomInputChange={vi.fn()}
+          onLanguageChange={vi.fn()}
+          onWorkspaceTabChange={onWorkspaceTabChange}
+        />,
+      );
 
-    expect(screen.getByTestId("language-selector")).toBeInTheDocument();
-    expect(screen.getByTestId("code-editor-panel")).toBeInTheDocument();
-    expect(screen.getByTestId("testcase-panel")).toBeInTheDocument();
-    expect(screen.queryByTestId("output-panel")).not.toBeInTheDocument();
+      expect(screen.getByTestId("language-selector")).toBeInTheDocument();
+      expect(screen.getByTestId("code-editor-panel")).toBeInTheDocument();
+      expect(screen.getByTestId("testcase-panel")).toBeInTheDocument();
+      expect(screen.queryByTestId("output-panel")).not.toBeInTheDocument();
 
-    expect(editorPanelMocks.CodeEditorPanel).toHaveBeenCalledWith(
-      expect.objectContaining({
-        language: "typescript",
-        fileName: "solution.ts",
-        value: "const answer = 42;",
-      }),
-    );
+      expect(editorPanelMocks.CodeEditorPanel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          language,
+          fileName,
+          value: code,
+        }),
+      );
 
-    fireEvent.click(screen.getByRole("button", { name: "Action run" }));
-    fireEvent.click(screen.getByRole("button", { name: "Action submit" }));
-    expect(onAction).toHaveBeenNthCalledWith(1, "run");
-    expect(onAction).toHaveBeenNthCalledWith(2, "submit");
+      fireEvent.click(screen.getByRole("button", { name: "Action run" }));
+      fireEvent.click(screen.getByRole("button", { name: "Action submit" }));
+      expect(onAction).toHaveBeenNthCalledWith(1, "run");
+      expect(onAction).toHaveBeenNthCalledWith(2, "submit");
 
-    fireEvent.click(screen.getByRole("button", { name: "Switch tab" }));
-    expect(onWorkspaceTabChange).toHaveBeenCalledWith("console");
-  });
+      fireEvent.click(screen.getByRole("button", { name: "Switch tab" }));
+      expect(onWorkspaceTabChange).toHaveBeenCalledWith("console");
+    },
+  );
 
   it("falls back active testcase index and renders console branch", () => {
     render(
