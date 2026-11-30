@@ -12,6 +12,7 @@ import { RankProgression } from "@/views/viewer-profile/ui/RankProgression";
 import { RecentMatches } from "@/views/viewer-profile/ui/RecentMatches";
 import { StatsCards } from "@/views/viewer-profile/ui/StatsCards";
 import { TopLanguages } from "@/views/viewer-profile/ui/TopLanguages";
+import { PracticeAnalytics } from "@/views/viewer-profile/ui/PracticeAnalytics";
 
 type Props = {
   profile: ViewerProfile;
@@ -49,6 +50,10 @@ export function ViewerProfilePageView({ profile }: Props) {
         <Reveal className="mt-6" delay={70}>
           <StatsCards stats={profile.stats} />
         </Reveal>
+
+        <div className="mt-6">
+          <PracticeAnalytics profileId={profile.id} />
+        </div>
 
         <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.58fr)_minmax(320px,0.82fr)]">
           <div className="space-y-6">
