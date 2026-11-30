@@ -14,9 +14,9 @@ export function StatsCards({ stats }: Props) {
   const cards = [
     {
       key: "elo-rating",
-      label: "Current Elo",
+      label: "Duel rating",
       value: formatInteger(stats.eloRating),
-      meta: "Current ladder rating",
+      meta: "Rated duel ladder",
       icon: TrendingUp,
     },
   ];
