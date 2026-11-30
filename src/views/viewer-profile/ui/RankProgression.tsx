@@ -89,8 +89,8 @@ export function RankProgression({
 
   return (
     <ProfileSection
-      title="Rank Progression"
-      description="Track your current division and open the full ladder for every tier, color, and explanation."
+      title="Duel rank progression"
+      description="Track your duel division and open the full ladder for every tier, color, and explanation."
     >
       <div className="space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

@@ -9,6 +9,7 @@ import {
   createPublishedTournamentFixture,
   createTournamentBoardFixture,
   createTournamentParticipationFixture,
+  createTournamentStandingFixture,
 } from "@/test/fixtures/tournament";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -20,6 +21,60 @@ function respond(body: unknown) {
 }
 
 describe("tournament schedule and history API contract", () => {
+  it("retains Backend contest ratings and standing in board results", async () => {
+    const board = createTournamentBoardFixture({
+      standings: [
+        createTournamentStandingFixture({
+          rank: 7,
+          contestRatingBefore: 1220,
+          contestRatingAfter: 1234,
+        }),
+      ],
+    });
+    respond(board);
+    expect(await getTournamentBoard("tournament-id")).toEqual(board);
+  });
+
+  it("retains Backend contest ratings and standing in participation history", async () => {
+    const item = createTournamentParticipationFixture({
+      rank: 5,
+      contestRatingBefore: 1500,
+      contestRatingAfter: 1484,
+    });
+    respond({ items: [item] });
+    expect((await getTournamentHistory()).items).toEqual([item]);
+  });
+
+  it("accepts legacy history without contest rating fields without filling them in", async () => {
+    const item = createTournamentParticipationFixture();
+    delete item.contestRatingBefore;
+    delete item.contestRatingAfter;
+    respond({ items: [item] });
+    const result = (await getTournamentHistory()).items[0];
+    expect(result).not.toHaveProperty("contestRatingBefore");
+    expect(result).not.toHaveProperty("contestRatingAfter");
+  });
+
+  it.each([
+    { contestRatingAfter: "1016" },
+    { contestRatingBefore: false },
+    { rank: 0 },
+    { rank: 1.5 },
+  ])(
+    "rejects malformed contest results in the board and history: %j",
+    async (invalid) => {
+      respond({
+        ...createTournamentBoardFixture(),
+        standings: [{ ...createTournamentStandingFixture(), ...invalid }],
+      });
+      await expect(getTournamentBoard("tournament-id")).rejects.toThrow(
+        "Invalid tournament results",
+      );
+      respond({ items: [{ ...createTournamentParticipationFixture(), ...invalid }] });
+      await expect(getTournamentHistory()).rejects.toThrow("Invalid tournament history");
+    },
+  );
+
   it("retains the catalog schedule and nullable completion time", async () => {
     const tournament = createPublishedTournamentFixture();
     respond({ items: [tournament] });
