@@ -23,13 +23,19 @@ export type PublishedTournament = TournamentSchedule & {
   completedAt: string | null;
 };
 
-export type TournamentStanding = {
+export type ContestRatingResult = {
+  contestRatingBefore?: number | null;
+  contestRatingAfter?: number | null;
+};
+
+export type TournamentStanding = ContestRatingResult & {
   userId: string;
   username: string;
   played: number;
   wins: number;
   draws: number;
   points: number;
+  rank?: number | null;
 };
 
 export type TournamentFixture = {
@@ -47,18 +53,20 @@ export type TournamentBoard = {
   fixtures: TournamentFixture[];
 };
 
-export type TournamentParticipation = TournamentSchedule & {
-  tournamentId: string;
-  slug: string;
-  title: string;
-  status: TournamentStatus;
-  joinedAt?: string | null;
-  completedAt?: string | null;
-  played: number;
-  wins: number;
-  draws: number;
-  points: number;
-};
+export type TournamentParticipation = TournamentSchedule &
+  ContestRatingResult & {
+    tournamentId: string;
+    slug: string;
+    title: string;
+    status: TournamentStatus;
+    joinedAt?: string | null;
+    completedAt?: string | null;
+    played: number;
+    wins: number;
+    draws: number;
+    points: number;
+    rank?: number | null;
+  };
 
 export type TournamentHistoryPage = {
   items: TournamentParticipation[];
@@ -106,7 +114,21 @@ function isStanding(value: unknown): value is TournamentStanding {
     typeof value.played === "number" &&
     typeof value.wins === "number" &&
     typeof value.draws === "number" &&
-    typeof value.points === "number"
+    typeof value.points === "number" &&
+    isContestResult(value)
+  );
+}
+
+function isContestResult(value: Record<string, unknown>) {
+  return (
+    [value.contestRatingBefore, value.contestRatingAfter].every(
+      (rating) =>
+        rating == null || (typeof rating === "number" && Number.isSafeInteger(rating)),
+    ) &&
+    (value.rank == null ||
+      (typeof value.rank === "number" &&
+        Number.isSafeInteger(value.rank) &&
+        value.rank > 0))
   );
 }
 
@@ -130,6 +152,7 @@ function isParticipation(value: unknown): value is TournamentParticipation {
     typeof value.title === "string" &&
     isStatus(value.status) &&
     isSchedule(value) &&
+    isContestResult(value) &&
     (value.joinedAt == null || isTimestamp(value.joinedAt)) &&
     (value.completedAt == null || isTimestamp(value.completedAt)) &&
     [value.played, value.wins, value.draws, value.points].every(

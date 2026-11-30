@@ -3,6 +3,7 @@ import type {
   PublishedTournament,
   TournamentBoard,
   TournamentParticipation,
+  TournamentStanding,
 } from "@/entities/tournament";
 
 export function createTournamentDraftFixture(
@@ -19,6 +20,23 @@ export function createTournamentDraftFixture(
     configVersion: 1,
     createdAt: "2026-10-04T10:00:00Z",
     updatedAt: "2026-10-04T10:00:00Z",
+    ...overrides,
+  };
+}
+
+export function createTournamentStandingFixture(
+  overrides: Partial<TournamentStanding> = {},
+): TournamentStanding {
+  return {
+    userId: "alice-id",
+    username: "alice",
+    played: 0,
+    wins: 0,
+    draws: 0,
+    points: 0,
+    rank: 1,
+    contestRatingBefore: null,
+    contestRatingAfter: null,
     ...overrides,
   };
 }
@@ -70,6 +88,8 @@ export function createTournamentParticipationFixture(
     wins: 1,
     draws: 1,
     points: 4,
+    contestRatingBefore: null,
+    contestRatingAfter: null,
     ...overrides,
   };
 }

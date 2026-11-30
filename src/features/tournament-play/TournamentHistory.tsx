@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useViewerSession } from "@/entities/viewer";
 import { TournamentSchedule } from "@/entities/tournament/ui/TournamentSchedule";
+import { ContestRatingChange } from "@/entities/tournament/ui/ContestRatingChange";
 import { getTournamentStatusLabel } from "@/entities/tournament";
 import { LocalTimestamp } from "@/shared/ui/LocalTimestamp";
 import { Button } from "@/shared/ui/Button";
@@ -55,6 +56,12 @@ function ParticipationHistory() {
               </p>
             )}
             <dl className="mt-4 flex flex-wrap gap-5 text-sm">
+              {item.rank != null && (
+                <div>
+                  <dt className="text-(--app-text-soft)">Rank</dt>
+                  <dd className="font-semibold">#{item.rank}</dd>
+                </div>
+              )}
               {(
                 [
                   ["Played", item.played],
@@ -68,6 +75,14 @@ function ParticipationHistory() {
                   <dd className="font-semibold">{count}</dd>
                 </div>
               ))}
+            </dl>
+            <dl className="mt-3 text-sm">
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-(--app-text-soft)">Contest rating:</dt>
+                <dd>
+                  <ContestRatingChange {...item} />
+                </dd>
+              </div>
             </dl>
           </li>
         ))}
