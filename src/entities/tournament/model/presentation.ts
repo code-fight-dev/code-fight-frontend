@@ -21,3 +21,6 @@ export function getFixtureStatusLabel(status: string) {
       return status;
   }
 }
+export function formatContestPenalty(seconds: number | null | undefined) {
+  return seconds == null ? "—" : `${new Intl.NumberFormat("en-US").format(seconds)} s`;
+}
