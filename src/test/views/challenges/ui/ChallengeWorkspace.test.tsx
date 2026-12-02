@@ -111,7 +111,10 @@ describe("views/challenges/ui/ChallengeWorkspace", () => {
     expect(screen.getByTestId("resize-handle")).toBeInTheDocument();
     expect(screen.getByTestId("workspace-editor-panel")).toBeInTheDocument();
 
-    expect(workspaceViewMocks.useChallengeWorkspaceState).toHaveBeenCalledWith(challenge);
+    expect(workspaceViewMocks.useChallengeWorkspaceState).toHaveBeenCalledWith(
+      challenge,
+      undefined,
+    );
     expect(workspaceViewMocks.ChallengeProblemPanel).toHaveBeenCalledWith(
       expect.objectContaining({
         challenge,

@@ -16,6 +16,7 @@ import { parseOptionalJudgeStatus, parseOptionalVerdict } from "./optionalEnums"
 type TaskSubmissionFieldMap = {
   id: string;
   matchId: string;
+  tournamentId: string;
   taskId: string;
   userId: string;
   language: string;
@@ -54,6 +55,8 @@ type TaskSubmissionTestFieldMap = {
 
 type TaskSubmissionSummaryFieldMap = {
   id: string;
+  matchId: string;
+  tournamentId: string;
   createdAt: string;
   language: string;
   status: string;
@@ -67,6 +70,7 @@ type TaskSubmissionSummaryFieldMap = {
 const CAMEL_TASK_SUBMISSION_FIELDS: TaskSubmissionFieldMap = {
   id: "id",
   matchId: "matchId",
+  tournamentId: "tournamentId",
   taskId: "taskId",
   userId: "userId",
   language: "language",
@@ -105,6 +109,8 @@ const CAMEL_TASK_SUBMISSION_TEST_FIELDS: TaskSubmissionTestFieldMap = {
 
 const CAMEL_TASK_SUBMISSION_SUMMARY_FIELDS: TaskSubmissionSummaryFieldMap = {
   id: "id",
+  matchId: "matchId",
+  tournamentId: "tournamentId",
   createdAt: "createdAt",
   language: "language",
   status: "status",
@@ -118,6 +124,7 @@ const CAMEL_TASK_SUBMISSION_SUMMARY_FIELDS: TaskSubmissionSummaryFieldMap = {
 const SNAKE_TASK_SUBMISSION_FIELDS: TaskSubmissionFieldMap = {
   id: "id",
   matchId: "match_id",
+  tournamentId: "tournament_id",
   taskId: "task_id",
   userId: "user_id",
   language: "language",
@@ -245,6 +252,7 @@ function parseTaskSubmissionFromRecord(
   const peakMemoryKb = readOptionalNumber(value[fields.peakMemoryKb]);
   const exitCode = readOptionalNumber(value[fields.exitCode]);
   const matchId = readOptionalString(value[fields.matchId]);
+  const tournamentId = readOptionalString(value[fields.tournamentId]);
   const judgeSubmissionId = readOptionalString(value[fields.judgeSubmissionId]);
   const errorMessage = readOptionalString(value[fields.errorMessage]);
   const compileLog = readOptionalString(value[fields.compileLog]);
@@ -256,6 +264,7 @@ function parseTaskSubmissionFromRecord(
   return {
     id,
     ...(matchId ? { matchId } : {}),
+    ...(tournamentId ? { tournamentId } : {}),
     taskId,
     userId,
     language,
@@ -322,6 +331,12 @@ function parseTaskSubmissionSummaryFromRecord(
   return {
     id,
     createdAt,
+    ...(readOptionalString(value[fields.matchId])
+      ? { matchId: readOptionalString(value[fields.matchId]) }
+      : {}),
+    ...(readOptionalString(value[fields.tournamentId])
+      ? { tournamentId: readOptionalString(value[fields.tournamentId]) }
+      : {}),
     language,
     status,
     ...(verdict ? { verdict } : {}),

@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createTaskRun,
   createTaskSubmission,
+  createContestSubmission,
   getCodeRun,
   getSubmission,
 } from "@/entities/challenge/client";
+import { ManagementError, isManagementAccessError } from "@/shared/api/management";
 
 function createSubmissionPayload(overrides: Record<string, unknown> = {}) {
   return {
@@ -41,6 +43,62 @@ function createCodeRunPayload(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+describe("dedicated contest submission API", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("uses the contest endpoint with the catalog's language and runtime version", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      Response.json(createSubmissionPayload({ tournament_id: "contest-1" }), {
+        status: 201,
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const result = await createContestSubmission("contest-1", "task-1", {
+      language: "typescript",
+      languageVersion: "5.9.3",
+      sourceCode: "solution",
+    });
+    expect(result.tournamentId).toBe("contest-1");
+    expect(fetch.mock.calls[0][0]).toContain(
+      "/api/tournaments/contest-1/problems/task-1/submissions",
+    );
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      language: "typescript",
+      language_version: "5.9.3",
+      source_code: "solution",
+    });
+  });
+  it.each([401, 403, 404, 409])("preserves server refusal status %s", async (status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ error: "Refused" }, { status })),
+    );
+    await expect(
+      createContestSubmission("contest-1", "task-1", {
+        language: "typescript",
+        languageVersion: "5.9.3",
+        sourceCode: "solution",
+      }),
+    ).rejects.toMatchObject({ status });
+  });
+  it.each([
+    { tournament_id: undefined },
+    { tournament_id: "other" },
+    { tournament_id: "contest-1", match_id: "duel" },
+  ])("rejects a response from a different scope: %j", async (scope) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json(createSubmissionPayload(scope))),
+    );
+    await expect(
+      createContestSubmission("contest-1", "task-1", {
+        language: "typescript",
+        languageVersion: "5.9.3",
+        sourceCode: "solution",
+      }),
+    ).rejects.toThrow("Invalid contest submission response");
+  });
+});
 
 describe("challenge client api: execution", () => {
   afterEach(() => {
@@ -212,6 +270,31 @@ describe("challenge client api: execution", () => {
       },
     );
   });
+
+  it.each([401, 403])(
+    "preserves HTTP %s and request metadata when fetching a submission loses access",
+    async (status) => {
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValue(
+            Response.json(
+              { error: "Access denied" },
+              { status, headers: { "X-Request-ID": "request-1" } },
+            ),
+          ),
+      );
+      const error = await getSubmission("submission-1").catch((error: unknown) => error);
+      expect(error).toBeInstanceOf(ManagementError);
+      expect(error).toMatchObject({
+        status,
+        message: "Access denied",
+        requestId: "request-1",
+      });
+      expect(isManagementAccessError(error)).toBe(true);
+    },
+  );
 
   it("creates code run with custom test input when provided", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
