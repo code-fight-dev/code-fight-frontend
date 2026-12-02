@@ -1,9 +1,12 @@
 "use client";
 
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Challenge, ChallengeLanguage } from "@/entities/challenge";
-import { useChallengeExecution } from "@/features/challenge-execution";
+import {
+  useChallengeExecution,
+  type ContestExecutionContext,
+} from "@/features/challenge-execution";
 import {
   clamp,
   getInitialChallengeLanguage,
@@ -11,8 +14,15 @@ import {
   type ChallengeProblemTab,
   type WorkspaceTab,
 } from "./workspace";
+import { ContestDraftContext } from "./ContestDraftProvider";
 
-export function useChallengeWorkspaceState(challenge: Challenge) {
+export function useChallengeWorkspaceState(
+  challenge: Challenge,
+  contest?: ContestExecutionContext,
+) {
+  const contestDrafts = useContext(ContestDraftContext);
+  const draftKey = contest ? `${contest.tournamentId}:${challenge.taskId}` : null;
+  const savedDraft = draftKey ? contestDrafts?.read(draftKey) : undefined;
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [leftPanelWidth, setLeftPanelWidth] = useState(43);
   const [problemTab, setProblemTab] = useState<ChallengeProblemTab>("description");
@@ -23,13 +33,18 @@ export function useChallengeWorkspaceState(challenge: Challenge) {
     () => getInitialChallengeLanguage(challenge),
     [challenge],
   );
-  const [selectedLanguage, setSelectedLanguage] =
-    useState<ChallengeLanguage>(initialLanguage);
-  const [codeByLanguage, setCodeByLanguage] = useState(() =>
-    getInitialCodeByLanguage(challenge),
+  const [selectedLanguage, setSelectedLanguage] = useState<ChallengeLanguage>(
+    savedDraft?.language ?? initialLanguage,
+  );
+  const [codeByLanguage, setCodeByLanguage] = useState(
+    () => savedDraft?.codeByLanguage ?? getInitialCodeByLanguage(challenge),
   );
 
   const currentCode = codeByLanguage[selectedLanguage] ?? "";
+  useEffect(() => {
+    if (draftKey)
+      contestDrafts?.write(draftKey, { language: selectedLanguage, codeByLanguage });
+  }, [draftKey, contestDrafts, selectedLanguage, codeByLanguage]);
   const workspaceStyle = {
     "--challenge-left-panel": `${leftPanelWidth}%`,
   } as CSSProperties;
@@ -45,6 +60,7 @@ export function useChallengeWorkspaceState(challenge: Challenge) {
       sourceCode: currentCode,
       customInput,
       onOpenConsole: () => setWorkspaceTab("console"),
+      ...(contest ? { contest } : {}),
     });
 
   function handleLanguageChange(language: ChallengeLanguage) {

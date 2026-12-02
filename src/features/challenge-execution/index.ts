@@ -6,3 +6,4 @@ export type {
   UseChallengeExecutionParams,
   UseChallengeExecutionResult,
 } from "./model/types";
+export type { ContestExecutionContext } from "./model/types";

@@ -16,6 +16,7 @@ import { ManagementError } from "@/shared/api/management";
 import { useTournamentBoard } from "./model/useTournamentBoard";
 import { TournamentStandings } from "./ui/TournamentStandings";
 import { TournamentFixtures } from "./ui/TournamentFixtures";
+import { ContestProblems } from "./ui/ContestProblems";
 
 export function TournamentBoardView({ id }: { id: string }) {
   const { viewer, isLoading } = useViewerSession();
@@ -34,6 +35,8 @@ export function TournamentBoardView({ id }: { id: string }) {
     );
 
   const { tournament, standings, fixtures } = board;
+  const shared = tournament.format === "shared_problem_set";
+  const roundRobin = !tournament.format || tournament.format === "round_robin";
   const registered = standings.some((entry) => entry.userId === viewer?.id);
   const canManage =
     viewer?.role === "admin" ||
@@ -58,7 +61,8 @@ export function TournamentBoardView({ id }: { id: string }) {
       </header>
       <div className="flex flex-wrap items-center gap-3">
         {registered && <span>Registered</span>}
-        {tournament.status === "published" &&
+        {(shared || roundRobin) &&
+          tournament.status === "published" &&
           !registered &&
           (viewer ? (
             <Button
@@ -92,7 +96,7 @@ export function TournamentBoardView({ id }: { id: string }) {
         {tournament.status === "published" && !registered && registrationRejected && (
           <span>Registration unavailable</span>
         )}
-        {canManage && !scheduled && tournament.status === "published" && (
+        {roundRobin && canManage && !scheduled && tournament.status === "published" && (
           <Button
             disabled={busy || standings.length < 2}
             onClick={() =>
@@ -104,7 +108,7 @@ export function TournamentBoardView({ id }: { id: string }) {
             Close registration and start
           </Button>
         )}
-        {canManage && !scheduled && tournament.status === "running" && (
+        {roundRobin && canManage && !scheduled && tournament.status === "running" && (
           <Button
             disabled={busy || fixtures.some((fixture) => fixture.status !== "finished")}
             onClick={() =>
@@ -126,22 +130,41 @@ export function TournamentBoardView({ id }: { id: string }) {
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      <TournamentStandings standings={standings} />
-      <TournamentFixtures
-        fixtures={fixtures}
-        status={tournament.status}
-        username={viewer?.username}
-        canManage={canManage}
-        busy={busy}
-        confirmedMatches={confirmedMatches}
-        onSchedule={(fixtureId) => void act(() => scheduleTournamentMatch(id, fixtureId))}
-        onReady={(matchId) =>
-          void act(async (signal) => {
-            await startMatch(matchId);
-            if (!signal.aborted) setConfirmedMatches((current) => [...current, matchId]);
-          })
-        }
-      />
+      {shared && (
+        <>
+          <p className="text-sm text-(--app-text-soft)">
+            {tournament.status === "completed"
+              ? "Final contest results"
+              : "After the submission deadline, results remain provisional while admitted solutions await Judge verdicts."}
+          </p>
+          <ContestProblems id={id} problems={board.problems ?? []} />
+        </>
+      )}
+      {shared || roundRobin ? (
+        <TournamentStandings standings={standings} format={tournament.format} />
+      ) : (
+        <p>This tournament format is not supported yet.</p>
+      )}
+      {roundRobin && (
+        <TournamentFixtures
+          fixtures={fixtures}
+          status={tournament.status}
+          username={viewer?.username}
+          canManage={canManage}
+          busy={busy}
+          confirmedMatches={confirmedMatches}
+          onSchedule={(fixtureId) =>
+            void act(() => scheduleTournamentMatch(id, fixtureId))
+          }
+          onReady={(matchId) =>
+            void act(async (signal) => {
+              await startMatch(matchId);
+              if (!signal.aborted)
+                setConfirmedMatches((current) => [...current, matchId]);
+            })
+          }
+        />
+      )}
     </div>
   );
 }

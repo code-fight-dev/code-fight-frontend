@@ -11,6 +11,7 @@ import {
 import {
   createTaskRun,
   createTaskSubmission,
+  createContestSubmission,
   getCodeRun,
   getSubmission,
 } from "@/entities/challenge/client";
@@ -39,21 +40,38 @@ export function useChallengeExecution({
   sourceCode,
   customInput,
   onOpenConsole,
+  contest,
 }: UseChallengeExecutionParams): UseChallengeExecutionResult {
+  const tournamentId = contest?.tournamentId;
   const pollingTimeoutRef = useRef<number | null>(null);
   const requestControllerRef = useRef<AbortController | null>(null);
   const [executionStatus, setExecutionStatus] =
     useState<ChallengeExecutionUiStatus>("idle");
   const [outputMessage, setOutputMessage] = useState(DEFAULT_EXECUTION_OUTPUT_MESSAGE);
   const [submissions, setSubmissions] = useState(() =>
-    sortSubmissions(challenge.submissionHistory),
+    sortSubmissions(
+      challenge.submissionHistory.filter((item) =>
+        tournamentId
+          ? item.tournamentId === tournamentId && !item.matchId
+          : !item.tournamentId && !item.matchId,
+      ),
+    ),
   );
 
   const isBusy = executionStatus === "running";
 
   useEffect(() => {
-    setSubmissions(sortSubmissions(challenge.submissionHistory));
-  }, [challenge.submissionHistory]);
+    const history = challenge.submissionHistory.filter((item) =>
+      tournamentId
+        ? item.tournamentId === tournamentId && !item.matchId
+        : !item.tournamentId && !item.matchId,
+    );
+    setSubmissions((current) =>
+      tournamentId
+        ? history.reduce((items, next) => upsertSubmission(items, next), current)
+        : sortSubmissions(history),
+    );
+  }, [challenge.submissionHistory, tournamentId]);
 
   useEffect(() => {
     return () => {
@@ -143,6 +161,12 @@ export function useChallengeExecution({
     while (Date.now() < deadline) {
       await waitForPollingInterval(signal);
       latestSubmission = await getSubmission(latestSubmission.id, signal);
+      if (
+        contest &&
+        (latestSubmission.tournamentId !== contest.tournamentId ||
+          latestSubmission.taskId !== challenge.taskId)
+      )
+        throw new Error("Invalid contest submission scope");
       setSubmissions((current) =>
         upsertSubmission(current, toTaskSubmissionSummary(latestSubmission)),
       );
@@ -154,6 +178,12 @@ export function useChallengeExecution({
     }
 
     latestSubmission = await getSubmission(latestSubmission.id, signal);
+    if (
+      contest &&
+      (latestSubmission.tournamentId !== contest.tournamentId ||
+        latestSubmission.taskId !== challenge.taskId)
+    )
+      throw new Error("Invalid contest submission scope");
     setSubmissions((current) =>
       upsertSubmission(current, toTaskSubmissionSummary(latestSubmission)),
     );
@@ -166,12 +196,13 @@ export function useChallengeExecution({
   }
 
   async function runAction(action: ChallengeExecutionAction) {
-    if (isBusy) {
+    if (
+      isBusy ||
+      requestControllerRef.current ||
+      (action === "submit" && contest && !contest.canSubmit)
+    ) {
       return;
     }
-
-    requestControllerRef.current?.abort();
-    requestControllerRef.current = null;
 
     if (pollingTimeoutRef.current) {
       window.clearTimeout(pollingTimeoutRef.current);
@@ -233,7 +264,14 @@ export function useChallengeExecution({
           }),
         );
       } else {
-        const createdSubmission = await createTaskSubmission(
+        const submit = contest
+          ? (
+              taskId: string,
+              payload: Parameters<typeof createTaskSubmission>[1],
+              signal: AbortSignal,
+            ) => createContestSubmission(contest.tournamentId, taskId, payload, signal)
+          : createTaskSubmission;
+        const createdSubmission = await submit(
           challenge.taskId,
           {
             language: selectedLanguage,
@@ -258,6 +296,7 @@ export function useChallengeExecution({
           upsertSubmission(current, toTaskSubmissionSummary(submission)),
         );
         setExecutionStatus("submitted");
+        if (!timedOut) contest?.onSubmissionSettled?.();
         setOutputMessage(
           getExecutionSummaryLines(actionLabel, submission, {
             timedOut,
@@ -280,6 +319,8 @@ export function useChallengeExecution({
       if (isAbortError(error)) {
         return;
       }
+
+      if (action === "submit") contest?.onSubmissionError(error);
 
       setExecutionStatus("error");
       setOutputMessage(getActionFailureMessage(actionLabel, error));
