@@ -17,7 +17,9 @@ function renderPublisher() {
       tasks={[{ slug: "mirror-log", title: "Mirror Log" }]}
     />,
   );
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "mirror-log" } });
+  fireEvent.change(screen.getByLabelText("Tournament challenge"), {
+    target: { value: "mirror-log" },
+  });
 }
 
 describe("scheduled tournament publishing", () => {

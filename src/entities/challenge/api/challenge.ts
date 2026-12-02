@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/shared/config/api";
+import { ManagementError } from "@/shared/api/management";
 import {
   parseChallengeFromTaskPayload,
   readChallengeErrorMessage,
@@ -32,7 +33,12 @@ export async function getChallengeByTaskId(taskId: string, signal?: AbortSignal)
   const body = (await response.json().catch(() => null)) as ChallengeResponseBody | null;
 
   if (!response.ok) {
-    throw new Error(readChallengeErrorMessage(body, "Failed to fetch challenge"));
+    throw new ManagementError(
+      readChallengeErrorMessage(body, "Failed to fetch challenge"),
+      response.status,
+      undefined,
+      response.headers.get("X-Request-ID") ?? undefined,
+    );
   }
 
   const challenge = parseChallengeFromTaskPayload(body?.task);

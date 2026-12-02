@@ -40,6 +40,13 @@ export function upsertSubmission(
   current: TaskSubmissionSummary[],
   next: TaskSubmissionSummary,
 ) {
+  const previous = current.find((item) => item.id === next.id);
+  if (
+    previous &&
+    isFinalExecutionStatus(previous.status) &&
+    !isFinalExecutionStatus(next.status)
+  )
+    return current;
   return sortSubmissions([
     next,
     ...current.filter((submission) => submission.id !== next.id),

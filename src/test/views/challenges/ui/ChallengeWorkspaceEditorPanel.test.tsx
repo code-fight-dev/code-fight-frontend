@@ -70,7 +70,7 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
     vi.clearAllMocks();
   });
 
-  it("renders testcases tab branch and wires language/action/editor handlers", () => {
+  it("renders testcases tab branch and wires language/action/editor handlers", async () => {
     const onAction = vi.fn();
     const onWorkspaceTabChange = vi.fn();
 
@@ -97,7 +97,7 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
     );
 
     expect(screen.getByTestId("language-selector")).toBeInTheDocument();
-    expect(screen.getByTestId("code-editor-panel")).toBeInTheDocument();
+    expect(await screen.findByTestId("code-editor-panel")).toBeInTheDocument();
     expect(screen.getByTestId("testcase-panel")).toBeInTheDocument();
     expect(screen.queryByTestId("output-panel")).not.toBeInTheDocument();
 

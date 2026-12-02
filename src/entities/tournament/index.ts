@@ -13,6 +13,7 @@ export {
   joinTournament,
   listPublishedTournaments,
   scheduleTournamentMatch,
+  publishSharedProblemSet,
 } from "./api/play";
 export type {
   PublishedTournament,
@@ -25,5 +26,11 @@ export type {
   TournamentStatus,
   TournamentParticipation,
   TournamentHistoryPage,
+  TournamentFormat,
+  ContestProblem,
 } from "./api/play";
-export { getTournamentStatusLabel, getFixtureStatusLabel } from "./model/presentation";
+export {
+  getTournamentStatusLabel,
+  getFixtureStatusLabel,
+  formatContestPenalty,
+} from "./model/presentation";
