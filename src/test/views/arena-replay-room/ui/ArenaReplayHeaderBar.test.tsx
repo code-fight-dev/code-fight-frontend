@@ -22,8 +22,10 @@ vi.mock("next/link", () => ({
 
 describe("views/arena-replay-room/ui/ArenaReplayHeaderBar", () => {
   it("renders replay metadata and player filters", () => {
+    // Given
     const onSelectPlayer = vi.fn();
 
+    // When
     render(
       <ArenaReplayHeaderBar
         matchId="match-abcdef123456"
@@ -47,6 +49,7 @@ describe("views/arena-replay-room/ui/ArenaReplayHeaderBar", () => {
       />,
     );
 
+    // Then
     expect(screen.getByRole("link", { name: "Back to arena" })).toHaveAttribute(
       "href",
       "/arena",
@@ -58,12 +61,14 @@ describe("views/arena-replay-room/ui/ArenaReplayHeaderBar", () => {
     const aliceButton = screen.getByRole("button", { name: "Alice" });
     const bobButton = screen.getByRole("button", { name: "Bob" });
 
-    expect(aliceButton).toHaveClass("bg-white/6");
-    expect(bobButton).toHaveClass("bg-blue-500/12");
+    expect(aliceButton).toHaveAttribute("aria-pressed", "false");
+    expect(bobButton).toHaveAttribute("aria-pressed", "true");
 
+    // When
     fireEvent.click(aliceButton);
     fireEvent.click(bobButton);
 
+    // Then
     expect(onSelectPlayer).toHaveBeenNthCalledWith(1, "viewer-1");
     expect(onSelectPlayer).toHaveBeenNthCalledWith(2, "viewer-2");
   });

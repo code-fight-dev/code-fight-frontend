@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useMatchReplayState } from "@/features/match-replay";
 import { Container } from "@/shared/ui/Container";
-import { ArenaReplayCodePanel } from "./ArenaReplayCodePanel";
+import { ReplayMonacoLoadingView } from "./code-editor/ReplayMonacoLoadingView";
 import { ArenaReplayHeaderBar } from "./ArenaReplayHeaderBar";
 import { ArenaReplayTimelinePanel } from "./ArenaReplayTimelinePanel";
+
+const ArenaReplayCodePanel = dynamic(
+  () => import("./ArenaReplayCodePanel").then((module) => module.ArenaReplayCodePanel),
+  { ssr: false, loading: () => <ReplayMonacoLoadingView /> },
+);
 
 type Props = {
   matchId: string;
@@ -88,7 +94,7 @@ export function ArenaReplayRoomPageView({ matchId }: Props) {
     (match.taskId ? `Task ${match.taskId.slice(0, 8)}` : "Match task");
 
   return (
-    <section className="challenge-page relative overflow-hidden py-4 sm:py-5 lg:py-6">
+    <section className="challenge-page replay-workspace relative overflow-hidden py-4 sm:py-5 lg:py-6">
       <div
         aria-hidden
         className="app-motion-decorative challenge-grid-layer pointer-events-none absolute inset-0 opacity-30"
@@ -107,7 +113,7 @@ export function ArenaReplayRoomPageView({ matchId }: Props) {
           onSelectPlayer={setActivePlayerId}
         />
 
-        <div className="mb-3 rounded-2xl border border-white/10 bg-[linear-gradient(145deg,rgba(14,22,42,0.94),rgba(8,12,24,0.9))] p-3 sm:p-4">
+        <div className="challenge-panel mb-3 rounded-2xl p-3 sm:p-4">
           <p className="text-[11px] tracking-[0.16em] text-(--app-text-faint) uppercase">
             Challenge
           </p>
@@ -121,7 +127,7 @@ export function ArenaReplayRoomPageView({ matchId }: Props) {
           ) : null}
         </div>
 
-        <div className="grid min-h-[calc(100dvh-14rem)] gap-3 lg:grid-cols-[21rem_minmax(0,1fr)]">
+        <div className="grid min-h-[calc(100dvh-14rem)] grid-cols-1 gap-3 lg:grid-cols-[21rem_minmax(0,1fr)]">
           <ArenaReplayTimelinePanel
             checkpoints={checkpoints}
             currentCheckpointIndex={currentCheckpointIndex}
