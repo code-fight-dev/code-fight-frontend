@@ -87,7 +87,7 @@ export function ArenaReplayTimelinePanel({
             <button
               type="button"
               onClick={onTogglePlayback}
-              className="challenge-focus-ring inline-flex h-9 items-center justify-center rounded-lg border border-blue-400/32 bg-blue-500/12 px-3 text-[12px] font-semibold text-blue-100 transition-colors hover:border-blue-300/45 hover:bg-blue-500/18"
+              className="challenge-focus-ring inline-flex h-9 items-center justify-center rounded-lg border border-(--app-option-active-border) bg-(--app-option-active-bg) px-3 text-[12px] font-semibold text-(--app-accent-text) transition-colors hover:text-(--app-text-strong)"
             >
               {isPlaying ? "Pause" : "Play"}
             </button>
@@ -109,6 +109,7 @@ export function ArenaReplayTimelinePanel({
         <div className="mt-3 flex items-center gap-3">
           <input
             type="range"
+            aria-label="Replay position"
             min={0}
             max={maxDurationMs}
             step={100}
@@ -128,12 +129,13 @@ export function ArenaReplayTimelinePanel({
             <button
               key={checkpoint.id}
               type="button"
+              aria-current={index === currentCheckpointIndex ? "step" : undefined}
               onClick={() => onSeekToCheckpoint(index)}
               className={cn(
                 "challenge-focus-ring flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left transition-colors",
                 index === currentCheckpointIndex
                   ? "border-blue-400/30 bg-blue-500/10"
-                  : "border-white/10 bg-white/4 hover:border-blue-400/20 hover:bg-blue-500/7",
+                  : "border-(--app-option-border) bg-(--app-option-bg) hover:border-(--app-option-active-border) hover:bg-(--app-option-active-bg)",
               )}
             >
               <span className="min-w-0 truncate text-[12px] text-(--app-text-soft)">
