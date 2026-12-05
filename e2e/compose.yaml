@@ -1,0 +1,112 @@
+name: codefight-playwright
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: codefight_e2e
+      POSTGRES_USER: codefight
+      POSTGRES_PASSWORD: playwright-local-only
+    volumes:
+      - codefight_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U codefight -d codefight_e2e]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  judge-runtime-builder:
+    image: docker:27-cli
+    command:
+      [
+        sh,
+        -c,
+        "docker build -f /judge/docker/judge-node/Dockerfile -t codefight-playwright-node:24 /judge",
+      ]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../../code-fight-judge:/judge:ro
+
+  judge:
+    build:
+      context: ../../code-fight-judge
+    environment:
+      APP_ENV: dev
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: 8081
+      DATABASE_URL: postgresql://codefight:playwright-local-only@postgres:5432/codefight_e2e?sslmode=disable
+      JUDGE_API_TOKEN: ${JUDGE_API_TOKEN:?Run the E2E stack script}
+      JUDGE_CALLBACK_TOKEN: ${JUDGE_CALLBACK_TOKEN:?Run the E2E stack script}
+      JUDGE_CALLBACK_URL: http://backend:8080/internal/judge/callback
+      JUDGE_NODE_IMAGE: codefight-playwright-node:24
+      JUDGE_RUNTIME: runc
+      JUDGE_WORKDIR: /tmp/codefight-playwright/jobs
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /sys/fs/cgroup:/host/sys/fs/cgroup:ro
+      - /tmp/codefight-playwright/jobs:/tmp/codefight-playwright/jobs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      judge-runtime-builder:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD-SHELL, wget -qO- http://localhost:8081/healthz]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build:
+      context: ../../code-fight-backend
+    environment:
+      APP_ENV: dev
+      HTTP_PORT: 8080
+      DATABASE_URL: postgresql://codefight:playwright-local-only@postgres:5432/codefight_e2e?sslmode=disable
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Run the E2E stack script}
+      FRONTEND_PUBLIC_URL: ${FRONTEND_PUBLIC_URL}
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL}
+      JUDGE_BASE_URL: http://judge:8081
+      JUDGE_API_TOKEN: ${JUDGE_API_TOKEN}
+      JUDGE_CALLBACK_TOKEN: ${JUDGE_CALLBACK_TOKEN}
+      JUDGE_CALLBACK_URL: http://backend:8080/internal/judge/callback
+      MATCH_PENDING_TIMEOUT: 120s
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-18080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      judge:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, wget -qO- http://localhost:8080/health/ready]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  frontend:
+    build:
+      context: ..
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
+    environment:
+      NODE_ENV: production
+      INTERNAL_API_BASE_URL: http://backend:8080
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-13000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          CMD-SHELL,
+          'bun -e "fetch(\"http://localhost:3000/api/health\").then(r => process.exit(r.ok ? 0 : 1))"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  codefight_pg_data:
