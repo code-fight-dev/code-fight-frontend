@@ -1,0 +1,140 @@
+.tournament-card {
+  border: 1px solid var(--app-surface-strong-border);
+  background: var(--app-surface-strong);
+}
+
+.challenge-page.contest-workspace {
+  --app-text-faint: var(--app-text-muted);
+  --app-text-soft: var(--app-text-muted);
+  background: transparent;
+}
+
+.tournament-card-featured {
+  border-color: var(--app-option-active-border);
+}
+
+.tournament-card[data-final="true"] {
+  border-color: var(--app-tournament-gold);
+}
+
+.tournament-badge {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--app-control-secondary-border);
+  border-radius: 0.5rem;
+  padding: 0.3rem 0.55rem;
+  background: var(--app-option-bg);
+  color: var(--app-text-strong);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.tournament-badge-active {
+  border-color: var(--app-option-active-border);
+  background: var(--app-option-active-bg);
+}
+
+.tournament-focus:focus-visible {
+  outline: 2px solid var(--app-accent-text);
+  outline-offset: 3px;
+}
+
+.tournament-category {
+  border: 1px solid transparent;
+  color: var(--app-text-muted);
+}
+
+.tournament-category[aria-pressed="true"] {
+  border-color: var(--app-option-active-border);
+  background: var(--app-option-active-bg);
+  color: var(--app-text-strong);
+}
+
+.tournament-category:hover,
+.tournament-section-nav a:hover {
+  background: var(--app-option-bg);
+}
+
+.tournament-input {
+  border: 1px solid var(--app-input-border);
+  background: var(--app-surface-input);
+  color: var(--app-input-text);
+}
+
+.tournament-input input::placeholder {
+  color: var(--app-text-muted);
+}
+
+.tournament-input option {
+  color: var(--app-text-strong);
+  background: var(--app-surface-footer);
+}
+
+.tournament-section {
+  scroll-margin-top: 12rem;
+}
+
+.tournament-section-nav {
+  top: 5.75rem;
+  border: 1px solid var(--app-control-secondary-border);
+  background: var(--app-panel-bg);
+  backdrop-filter: blur(20px);
+}
+
+/* Keep page-width clipping while sticky tournament navigation follows the viewport. */
+body:has(.tournament-section-nav) {
+  overflow-x: clip;
+}
+
+.tournament-section-nav a[aria-current="location"] {
+  background: var(--app-option-active-bg);
+  color: var(--app-text-strong);
+  box-shadow: inset 0 -2px 0 var(--app-accent-text);
+}
+
+.tournament-notice {
+  border: 1px solid var(--app-option-border);
+  background: var(--app-option-bg);
+  color: var(--app-text-muted);
+}
+
+.tournament-standings {
+  border-collapse: collapse;
+}
+
+.tournament-standings thead {
+  color: var(--app-text-muted);
+  font-size: 0.75rem;
+}
+
+.tournament-standings th,
+.tournament-standings td {
+  padding: 0.85rem 0.75rem;
+}
+
+.tournament-standings th:first-child,
+.tournament-standings td:first-child {
+  padding-left: 1rem;
+}
+
+.tournament-standings th:last-child,
+.tournament-standings td:last-child {
+  min-width: 10rem;
+  padding-right: 1rem;
+}
+
+.tournament-standings tr[data-viewer="true"] {
+  background: var(--app-option-active-bg);
+}
+
+.tournament-solution {
+  border: 1px solid var(--app-surface-code-border);
+  background: var(--app-surface-code);
+}
+
+.tournament-solution pre {
+  background: var(--app-surface-code-topbar);
+  color: var(--app-text-strong);
+}

@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createSharedContestFixture } from "../src/test/fixtures/tournament";
+import { formatContestPenalty } from "../src/entities/tournament";
+import { disableSpeculativePrefetch } from "./fixtures/compose-navigation";
 
 test("shared standings retain server scores and problem order on mobile", async ({
   page,
 }) => {
+  // Given
   await page.setViewportSize({ width: 375, height: 812 });
   const board = createSharedContestFixture();
   board.tournament.status = "completed";
@@ -16,12 +19,16 @@ test("shared standings retain server scores and problem order on mobile", async 
   await page.route("**/api/tournaments/tournament-id", (route) =>
     route.fulfill({ json: board }),
   );
+
+  // When
   await page.goto("/tournaments/tournament-id");
+
+  // Then
   await expect(page.getByText("Final contest results")).toBeVisible();
   await expect(page.getByRole("link", { name: /1\. Mirror Log/ })).toBeVisible();
   const row = page.getByRole("row").filter({ hasText: "alice" });
   await expect(row.getByText("#3", { exact: true })).toBeVisible();
-  await expect(row.getByText("1,247 s")).toBeAttached();
+  await expect(row.getByText("20m 47s")).toBeAttached();
   await expect(row.getByText("(+12)")).toBeAttached();
   await expect(page.getByRole("columnheader", { name: "Wins" })).toHaveCount(0);
   expect(
@@ -32,6 +39,7 @@ test("shared standings retain server scores and problem order on mobile", async 
 test("a guessed contest problem stays unavailable until the Backend exposes it", async ({
   page,
 }) => {
+  // Given
   const board = createSharedContestFixture({ problems: [] });
   board.tournament.status = "published";
   let taskRequests = 0;
@@ -41,7 +49,11 @@ test("a guessed contest problem stays unavailable until the Backend exposes it",
   await page.route("**/api/tournaments/tournament-id", (route) =>
     route.fulfill({ json: board }),
   );
+
+  // When
   const response = await page.goto("/tournaments/tournament-id/problems/task-1");
+
+  // Then
   expect(response?.status()).toBe(200);
   await expect(
     page.getByText("This problem is not available in the contest yet."),
@@ -74,6 +86,7 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
   browser,
   baseURL,
 }, testInfo) => {
+  // Given
   const api = process.env.PLAYWRIGHT_COMPOSE_API_URL;
   const email = process.env.PLAYWRIGHT_TOURNAMENT_ORGANIZER_EMAIL;
   const password = process.env.PLAYWRIGHT_TOURNAMENT_ORGANIZER_PASSWORD;
@@ -86,15 +99,19 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
   expect(["localhost", "127.0.0.1"]).toContain(new URL(api!).hostname);
   expect(new URL(baseURL!).hostname).toBe(new URL(api!).hostname);
   const contexts: BrowserContext[] = [];
+  await disableSpeculativePrefetch(page.context());
   const suffix = randomUUID().slice(0, 8);
   try {
-    expect(
-      (
-        await page.request.post(`${api}/auth/sign-in`, { data: { email, password } })
-      ).ok(),
-    ).toBe(true);
+    // When
+    const login = await page.request.post(`${api}/auth/sign-in`, {
+      data: { email, password },
+    });
+
+    // Then
+    expect(login.ok()).toBe(true);
     async function participant(prefix: string) {
       const context = await browser.newContext({ baseURL });
+      await disableSpeculativePrefetch(context);
       contexts.push(context);
       const username = `${prefix}_${suffix}`;
       const response = await context.request.post(`${api}/auth/sign-up`, {
@@ -113,7 +130,11 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
     const first = await participant("pset_a");
     const second = await participant("pset_b");
     const unrelated = await participant("pset_other");
+
+    // When
     await first.page.goto("/challenges/mirror-log");
+
+    // Then
     await expect(first.page.locator(".monaco-editor")).toBeVisible({ timeout: 90_000 });
     const task = (await (await page.request.get(`${api}/api/tasks/mirror-log`)).json())
       .task;
@@ -128,6 +149,8 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
     expect(draftResponse.ok()).toBe(true);
     const { tournament: draft } = await draftResponse.json();
     const boardURL = `${api}/api/tournaments/${draft.id}`;
+
+    // When
     await page.goto("/organizer/tournaments");
     await page.getByRole("button", { name: new RegExp(title) }).click();
     await page.getByLabel("Tournament format").selectOption("shared_problem_set");
@@ -139,6 +162,7 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
     const schedule = await test.step(
       "publish and register before loading problem workspaces",
       async () => {
+        // Given
         const now = Math.floor(Date.now() / 1000) * 1000;
         const schedule = {
           registrationClosesAt: new Date(now + REGISTRATION_WINDOW_MS).toISOString(),
@@ -147,6 +171,8 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
             now + REGISTRATION_WINDOW_MS + START_DELAY_MS + CONTEST_WINDOW_MS,
           ).toISOString(),
         };
+
+        // When
         for (const [label, field] of [
           ["Registration closes", "registrationClosesAt"],
           ["Scheduled start", "startsAt"],
@@ -160,6 +186,8 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
         );
         await page.getByRole("button", { name: "Publish and open registration" }).click();
         const published = await publication;
+
+        // Then
         expect(published.ok()).toBe(true);
         expect(published.request().postDataJSON()).toEqual({
           status: "published",
@@ -175,7 +203,11 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
       { timeout: PHASE_TIMEOUT_MS },
     );
     await first.page.goto(`/tournaments/${draft.id}`);
-    await expect(first.page.getByText("Registered", { exact: true })).toBeVisible();
+
+    // Then
+    await expect(first.page.getByText("Registered", { exact: true })).toBeVisible({
+      timeout: PHASE_TIMEOUT_MS,
+    });
     await expect(
       first.page.getByText("Problems will appear after the scheduled start."),
     ).toBeVisible();
@@ -209,6 +241,8 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
     expect(
       (await unrelated.context.request.post(endpoint, { data: payload })).status(),
     ).toBe(403);
+
+    // When
     await first.page.getByRole("button", { name: "Refresh results" }).click();
     await first.page.getByRole("link", { name: /1\. Mirror Log/ }).click();
     await first.page.getByLabel("Language", { exact: true }).click();
@@ -245,20 +279,47 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
     const accepted = `function Solve(log) { const value = String(log).toLowerCase().replace(/[^a-z0-9]/g, ""); return value === [...value].reverse().join(""); }`;
     await submit(accepted, "Accepted");
     await submit(accepted, "Accepted");
+
+    // Then
     expect(practicePosts).toBe(0);
     await editCode(first.page, accepted + "\n// retained contest draft");
+
+    // When
     await first.page.getByRole("link", { name: /2\. Signal Stabilizer/ }).click();
+
+    // Then
     await expect(
       first.page.getByRole("heading", { name: "Signal Stabilizer", exact: true }),
     ).toBeVisible();
+
+    // When
     await first.page.getByRole("link", { name: /1\. Mirror Log/ }).click();
+
+    // Then
     await expect(first.page.locator(".monaco-editor")).toContainText(
       "retained contest draft",
     );
+
+    // When
     await first.page.getByRole("button", { name: "Submissions", exact: true }).click();
+
+    // Then
     await expect(
       first.page.locator("article").filter({ hasText: /Verdict:\s*Accepted/ }),
     ).toHaveCount(2);
+
+    // When
+    await first.page
+      .locator("article")
+      .filter({ hasText: /Verdict:\s*Accepted/ })
+      .first()
+      .getByRole("button", { name: "View solution", exact: true })
+      .click();
+
+    // Then
+    await expect(
+      first.page.getByRole("region", { name: "Read-only solution source" }),
+    ).toHaveText(accepted);
     const secondSubmission = await second.context.request.post(endpoint, {
       data: { ...payload, source_code: "function Solve(log) { return false; }" },
     });
@@ -288,7 +349,11 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
       await first.context.request.get(`${api}/api/practice/summary`)
     ).json();
     expect(summary.totals).toEqual({ submissions: 0, attemptedTasks: 0, solvedTasks: 0 });
+
+    // When
     await first.page.setViewportSize({ width: 375, height: 812 });
+
+    // Then
     expect(
       await first.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     ).toBe(true);
@@ -326,11 +391,15 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
     });
     expect(typeof result.contestRatingBefore).toBe("number");
     expect(typeof result.contestRatingAfter).toBe("number");
+
+    // When
     await first.page.goto(`/tournaments/${draft.id}`);
     const row = first.page.getByRole("row").filter({ hasText: first.username });
+
+    // Then
     await expect(row.getByText("#1", { exact: true })).toBeVisible();
     await expect(
-      row.getByText(`${new Intl.NumberFormat("en-US").format(result.penaltySeconds)} s`),
+      row.getByText(formatContestPenalty(result.penaltySeconds)),
     ).toBeAttached();
     const historyPage = await (
       await first.context.request.get(`${api}/api/tournaments/history?limit=20`)
@@ -345,16 +414,18 @@ test("Compose and Judge: ordered publication, scoped submissions, deadline, fina
       contestRatingBefore: result.contestRatingBefore,
       contestRatingAfter: result.contestRatingAfter,
     });
+
+    // When
     await first.page.goto("/tournaments");
     const history = first.page
       .getByRole("region", { name: "Your participation history" })
       .getByRole("listitem")
       .filter({ hasText: title });
+
+    // Then
     await expect(history.getByText("#1", { exact: true })).toBeVisible();
     await expect(
-      history.getByText(
-        `${new Intl.NumberFormat("en-US").format(result.penaltySeconds)} s`,
-      ),
+      history.getByText(formatContestPenalty(result.penaltySeconds)),
     ).toBeVisible();
     await expect(history.getByText("Contest rating:")).toBeVisible();
     const othersHistory = await (

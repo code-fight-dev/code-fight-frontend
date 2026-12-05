@@ -27,7 +27,7 @@ export function TournamentManagementPanel({
         onRefresh={management.refreshList}
       />
       {management.accessError ? (
-        <div className="app-surface rounded-3xl p-6">
+        <div className="tournament-card rounded-2xl p-5 sm:p-6">
           <p>
             {management.accessError.status === 401
               ? "Your session has expired. Sign in to manage tournaments."

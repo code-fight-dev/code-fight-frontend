@@ -1,7 +1,11 @@
 import { isRecord, managementRequest } from "@/shared/api/management";
+import { isTournamentBracket, type TournamentBracket } from "../model/bracket";
 
 export type TournamentStatus = "published" | "running" | "completed";
-export type TournamentFormat = "round_robin" | "shared_problem_set";
+export type TournamentFormat =
+  | "round_robin"
+  | "shared_problem_set"
+  | "single_elimination";
 
 export type ContestProblem = {
   taskId: string;
@@ -65,6 +69,7 @@ export type TournamentBoard = {
   standings: TournamentStanding[];
   fixtures: TournamentFixture[];
   problems?: ContestProblem[];
+  bracket?: TournamentBracket;
 };
 
 export type TournamentParticipation = TournamentSchedule &
@@ -237,6 +242,9 @@ export async function getTournamentBoard(
     !body.standings.every(isStanding) ||
     !Array.isArray(body.fixtures) ||
     !body.fixtures.every(isFixture) ||
+    (body.bracket !== undefined && !isTournamentBracket(body.bracket)) ||
+    (body.tournament.format === "single_elimination" &&
+      !isTournamentBracket(body.bracket)) ||
     (body.problems !== undefined &&
       (!Array.isArray(body.problems) || !body.problems.every(isProblem))) ||
     (body.tournament.format === "shared_problem_set" &&
@@ -255,6 +263,7 @@ export async function getTournamentBoard(
     tournament: body.tournament,
     standings: body.standings,
     fixtures: body.fixtures,
+    ...(body.bracket !== undefined ? { bracket: body.bracket as TournamentBracket } : {}),
     ...(body.problems !== undefined
       ? { problems: body.problems as ContestProblem[] }
       : {}),
@@ -307,6 +316,24 @@ export function publishSharedProblemSet(
       format: "shared_problem_set",
       expectedConfigVersion,
       taskSlugs,
+      ...schedule,
+    },
+  });
+}
+
+export function publishSingleElimination(
+  id: string,
+  expectedConfigVersion: number,
+  taskSlug: string,
+  schedule: ScheduledTournamentInput,
+) {
+  return managementRequest(`/organizer/tournaments/${encodeURIComponent(id)}/status`, {
+    method: "POST",
+    body: {
+      status: "published",
+      format: "single_elimination",
+      expectedConfigVersion,
+      taskSlug,
       ...schedule,
     },
   });

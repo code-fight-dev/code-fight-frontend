@@ -4,6 +4,7 @@ import type {
   TournamentBoard,
   TournamentParticipation,
   TournamentStanding,
+  TournamentBracketSlot,
 } from "@/entities/tournament";
 
 export function createTournamentDraftFixture(
@@ -160,6 +161,79 @@ export function createSharedContestFixture(
         judgedSubmissions: 3,
       }),
     ],
+    ...overrides,
+  });
+}
+
+export function createSingleEliminationFixture(
+  participants = 3,
+  overrides: Partial<TournamentBoard> = {},
+): TournamentBoard {
+  const standings = Array.from({ length: participants }, (_, index) =>
+    createTournamentStandingFixture({
+      userId: `player-${index + 1}`,
+      username: `player${index + 1}`,
+      rank: 1,
+    }),
+  );
+  const size = 2 ** Math.ceil(Math.log2(Math.max(participants, 2)));
+  const slots: TournamentBracketSlot[] = [];
+  if (participants >= 2) {
+    for (let round = 1, count = size / 2; count >= 1; round++, count /= 2) {
+      for (let position = 1; position <= count; position++) {
+        const first = round === 1 ? standings[position - 1] : undefined;
+        const second = round === 1 ? standings[size - position] : undefined;
+        const bye = round === 1 && !second;
+        slots.push({
+          id: `slot-${round}-${position}`,
+          round,
+          position,
+          player1Id: first?.userId ?? null,
+          player1: first?.username ?? null,
+          player2Id: second?.userId ?? null,
+          player2: second?.username ?? null,
+          winnerId: bye ? first!.userId : null,
+          fixtureId: first && second ? `fixture-${round}-${position}` : null,
+          matchId: null,
+          nextSlotId: count > 1 ? `slot-${round + 1}-${Math.ceil(position / 2)}` : null,
+          nextSlotSide: count > 1 ? (position % 2 === 1 ? 1 : 2) : null,
+          status: bye ? "bye" : first && second ? "ready" : "waiting",
+        });
+      }
+    }
+    for (const slot of slots.filter((item) => item.status === "bye")) {
+      const parent = slots.find((item) => item.id === slot.nextSlotId)!;
+      if (slot.nextSlotSide === 1) {
+        parent.player1Id = slot.player1Id;
+        parent.player1 = slot.player1;
+      } else {
+        parent.player2Id = slot.player1Id;
+        parent.player2 = slot.player1;
+      }
+      if (parent.player1Id && parent.player2Id) {
+        parent.fixtureId = `fixture-${parent.round}-${parent.position}`;
+        parent.status = "ready";
+      }
+    }
+  }
+  return createTournamentBoardFixture({
+    tournament: createPublishedTournamentFixture({
+      format: "single_elimination",
+      status: "running",
+      description: "A single-elimination tournament.",
+    }),
+    standings,
+    fixtures: slots
+      .filter((slot) => slot.fixtureId)
+      .map((slot) => ({
+        id: slot.fixtureId!,
+        player1: slot.player1!,
+        player2: slot.player2!,
+        matchId: null,
+        status: "unscheduled",
+        readyDeadlineAt: null,
+      })),
+    bracket: { championId: null, slots },
     ...overrides,
   });
 }
