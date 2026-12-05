@@ -47,7 +47,7 @@ export function HeaderActions({
         aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
         onClick={onMenuToggle}
         className={cn(
-          "inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-(--app-control-secondary-border) bg-(--app-control-secondary-bg) text-(--app-control-secondary-text) shadow-[0_14px_34px_rgba(3,7,18,0.18)] transition-all duration-300 hover:border-blue-400/24 hover:bg-blue-500/10 hover:text-(--app-text-strong) lg:hidden",
+          "inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-(--app-control-secondary-border) bg-(--app-control-secondary-bg) text-(--app-control-secondary-text) shadow-[0_14px_34px_rgba(3,7,18,0.18)] transition-all duration-300 hover:border-blue-400/24 hover:bg-blue-500/10 hover:text-(--app-text-strong) xl:hidden",
           isElevated && "border-(--app-control-secondary-hover-border)",
           isMenuOpen &&
             "border-blue-400/26 bg-blue-500/12 text-(--app-text-strong) shadow-[0_16px_38px_rgba(37,99,235,0.18)]",
