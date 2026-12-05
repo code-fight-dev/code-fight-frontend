@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getTournamentHistory, type TournamentHistoryPage } from "@/entities/tournament";
-import { managementErrorMessage } from "@/shared/api/management";
+import { isManagementAccessError, managementErrorMessage } from "@/shared/api/management";
 
 export function useTournamentHistory() {
   const [page, setPage] = useState<TournamentHistoryPage>({ items: [] });
@@ -32,7 +32,10 @@ export function useTournamentHistory() {
         };
       });
     } catch (error) {
-      if (!controller.signal.aborted) setError(managementErrorMessage(error));
+      if (!controller.signal.aborted) {
+        setError(managementErrorMessage(error));
+        if (isManagementAccessError(error)) setPage({ items: [] });
+      }
     } finally {
       if (request.current === controller) {
         request.current = null;

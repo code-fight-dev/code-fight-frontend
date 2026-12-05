@@ -14,7 +14,10 @@ export {
   listPublishedTournaments,
   scheduleTournamentMatch,
   publishSharedProblemSet,
+  publishSingleElimination,
 } from "./api/play";
+export type { TournamentBracket, TournamentBracketSlot } from "./model/bracket";
+export { getBracketSlotStatusLabel } from "./model/bracket";
 export type {
   PublishedTournament,
   TournamentBoard,
