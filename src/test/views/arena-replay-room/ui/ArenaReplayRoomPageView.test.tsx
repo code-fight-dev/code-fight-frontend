@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -130,20 +130,24 @@ describe("views/arena-replay-room/ui/ArenaReplayRoomPageView", () => {
   });
 
   it("renders loading skeleton while replay data is loading", () => {
+    // Given
     replayPageMocks.useMatchReplayState.mockReturnValue(
       createReadyReplayState({
         loadState: "loading",
       }),
     );
 
+    // When
     const { container } = renderReplayPage();
 
+    // Then
     expect(container.querySelectorAll(".animate-pulse")).toHaveLength(3);
     expect(screen.queryByTestId("replay-header-bar")).not.toBeInTheDocument();
     expect(screen.queryByTestId("replay-code-panel")).not.toBeInTheDocument();
   });
 
   it("renders explicit error message when load state is error", () => {
+    // Given
     replayPageMocks.useMatchReplayState.mockReturnValue(
       createReadyReplayState({
         loadState: "error",
@@ -151,8 +155,10 @@ describe("views/arena-replay-room/ui/ArenaReplayRoomPageView", () => {
       }),
     );
 
+    // When
     renderReplayPage();
 
+    // Then
     expect(
       screen.getByRole("heading", { name: "Replay unavailable", level: 1 }),
     ).toBeInTheDocument();
@@ -164,18 +170,22 @@ describe("views/arena-replay-room/ui/ArenaReplayRoomPageView", () => {
   });
 
   it("renders playback error message when replay build failed", () => {
+    // Given
     replayPageMocks.useMatchReplayState.mockReturnValue(
       createReadyReplayState({
         playbackErrorMessage: "Replay timeline is invalid.",
       }),
     );
 
+    // When
     renderReplayPage();
 
+    // Then
     expect(screen.getByText("Replay timeline is invalid.")).toBeInTheDocument();
   });
 
   it("renders fallback unavailable message when replay visibility or state data is missing", () => {
+    // Given
     replayPageMocks.useMatchReplayState.mockReturnValue(
       createReadyReplayState({
         match: null,
@@ -184,23 +194,28 @@ describe("views/arena-replay-room/ui/ArenaReplayRoomPageView", () => {
       }),
     );
 
+    // When
     renderReplayPage();
 
+    // Then
     expect(screen.getByText("Unable to open this replay right now.")).toBeInTheDocument();
   });
 
-  it("renders replay layout and forwards replay controls in ready state", () => {
+  it("renders replay layout and forwards replay controls in ready state", async () => {
+    // Given
     const replayState = createReadyReplayState();
     replayPageMocks.useMatchReplayState.mockReturnValue(replayState);
 
+    // When
     renderReplayPage({
       matchId: "match-room-77",
     });
 
+    // Then
     expect(replayPageMocks.useMatchReplayState).toHaveBeenCalledWith("match-room-77");
     expect(screen.getByTestId("replay-header-bar")).toBeInTheDocument();
     expect(screen.getByTestId("replay-timeline-panel")).toBeInTheDocument();
-    expect(screen.getByTestId("replay-code-panel")).toBeInTheDocument();
+    expect(await screen.findByTestId("replay-code-panel")).toBeInTheDocument();
 
     expect(screen.getByText("Challenge")).toBeInTheDocument();
     expect(
@@ -245,26 +260,32 @@ describe("views/arena-replay-room/ui/ArenaReplayRoomPageView", () => {
     );
   });
 
-  it("falls back challenge title to task id when challenge data is missing", () => {
+  it("falls back challenge title to task id when challenge data is missing", async () => {
+    // Given
     replayPageMocks.useMatchReplayState.mockReturnValue(
       createReadyReplayState({
         challenge: null,
       }),
     );
 
+    // When
     renderReplayPage();
 
+    // Then
     expect(
       screen.getByRole("heading", { name: "Task task-abc", level: 2 }),
     ).toBeInTheDocument();
-    expect(replayPageMocks.ArenaReplayCodePanel).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "Task task-abc",
-      }),
+    await waitFor(() =>
+      expect(replayPageMocks.ArenaReplayCodePanel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Task task-abc",
+        }),
+      ),
     );
   });
 
-  it("falls back challenge title to generic value when task id is absent", () => {
+  it("falls back challenge title to generic value when task id is absent", async () => {
+    // Given
     replayPageMocks.useMatchReplayState.mockReturnValue(
       createReadyReplayState({
         challenge: null,
@@ -278,17 +299,21 @@ describe("views/arena-replay-room/ui/ArenaReplayRoomPageView", () => {
       }),
     );
 
+    // When
     renderReplayPage();
 
+    // Then
     expect(
       screen.getByRole("heading", { name: "Match task", level: 2 }),
     ).toBeInTheDocument();
-    expect(replayPageMocks.ArenaReplayCodePanel).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "Match task",
-        verdict: undefined,
-        status: undefined,
-      }),
+    await waitFor(() =>
+      expect(replayPageMocks.ArenaReplayCodePanel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Match task",
+          verdict: undefined,
+          status: undefined,
+        }),
+      ),
     );
   });
 });

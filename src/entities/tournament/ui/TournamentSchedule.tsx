@@ -14,13 +14,13 @@ export function TournamentSchedule({
   ].filter(([, value]) => value);
 
   return (
-    <div className="mt-3 text-sm">
+    <div className="mt-4 text-sm">
       {!schedule.startsAt && <p className="text-(--app-text-soft)">Manual schedule</p>}
-      <dl className="grid gap-2">
+      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
         {timestamps.map(([label, value]) => (
-          <div key={label} className="flex flex-wrap gap-x-2">
-            <dt className="text-(--app-text-soft)">{label}:</dt>
-            <dd>
+          <div key={label} className="min-w-0">
+            <dt className="mb-1 text-xs text-(--app-text-muted)">{label}:</dt>
+            <dd className="text-xs leading-5 text-(--app-text-strong)">
               <LocalTimestamp value={value} />
             </dd>
           </div>

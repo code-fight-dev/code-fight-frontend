@@ -9,9 +9,12 @@ export default async function TournamentPage({
 }) {
   const { id } = await params;
   return (
-    <section className="py-16">
+    <section className="py-8 sm:py-10">
       <Container>
-        <Link href="/tournaments" className="mb-6 inline-block underline">
+        <Link
+          href="/tournaments"
+          className="tournament-focus mb-6 inline-block text-sm text-(--app-text-muted) hover:text-(--app-text-strong)"
+        >
           All tournaments
         </Link>
         <TournamentBoardView id={id} />

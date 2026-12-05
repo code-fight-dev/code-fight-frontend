@@ -9,6 +9,7 @@ import { ChallengeTopics } from "./ChallengeTopics";
 import { ConstraintList } from "./ConstraintList";
 import { DifficultyBadge } from "./DifficultyBadge";
 import { ExampleBlock } from "./ExampleBlock";
+import { ContestSolutionViewer } from "@/features/tournament-play/ui/ContestSolutionViewer";
 
 const PROBLEM_TABS: Array<{
   value: ChallengeProblemTab;
@@ -21,10 +22,13 @@ const PROBLEM_TABS: Array<{
 ];
 
 type Props = {
+  id?: string;
   challenge: Challenge;
   activeTab: ChallengeProblemTab;
   submissions: TaskSubmissionSummary[];
   onTabChange: (tab: ChallengeProblemTab) => void;
+  contestId?: string;
+  onSolutionAccessError?: (error: unknown) => void;
 };
 
 function toReadableLabel(value: string) {
@@ -52,13 +56,19 @@ function formatSubmissionDate(value: string) {
 }
 
 export function ChallengeProblemPanel({
+  id,
   challenge,
   activeTab,
   submissions,
   onTabChange,
+  contestId,
+  onSolutionAccessError,
 }: Props) {
   return (
-    <section className="challenge-panel flex min-h-136 flex-col overflow-hidden rounded-lg">
+    <section
+      id={id}
+      className="challenge-panel flex min-h-136 min-w-0 scroll-mt-40 flex-col overflow-hidden rounded-lg"
+    >
       <div className="challenge-panel-header border-b p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           <DifficultyBadge difficulty={challenge.difficulty} />
@@ -223,6 +233,14 @@ export function ChallengeProblemPanel({
                       {submission.errorMessage}
                     </p>
                   ) : null}
+                  {contestId && (
+                    <ContestSolutionViewer
+                      tournamentId={contestId}
+                      taskId={challenge.taskId}
+                      submissionId={submission.id}
+                      onAccessError={onSolutionAccessError}
+                    />
+                  )}
                 </article>
               ))}
             </div>

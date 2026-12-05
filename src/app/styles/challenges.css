@@ -3,6 +3,11 @@
   background: var(--app-body-background);
 }
 
+.challenge-page.replay-workspace {
+  --app-text-faint: var(--app-text-muted);
+  --app-text-soft: var(--app-text-muted);
+}
+
 .challenge-grid-layer {
   background-image:
     linear-gradient(var(--app-grid-line) 1px, transparent 1px),

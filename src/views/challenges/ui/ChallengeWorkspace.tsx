@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import type { Challenge } from "@/entities/challenge";
 import type { ContestExecutionContext } from "@/features/challenge-execution";
 import { Container } from "@/shared/ui/Container";
+import { cn } from "@/shared/lib/cn";
 import { useChallengeWorkspaceState } from "../model/useChallengeWorkspaceState";
 import { ChallengeProblemPanel } from "./ChallengeProblemPanel";
 import { ChallengeWorkspaceEditorPanel } from "./ChallengeWorkspaceEditorPanel";
@@ -38,7 +39,12 @@ export function ChallengeWorkspace({ challenge, contest }: Props) {
   } = useChallengeWorkspaceState(challenge, contest);
 
   return (
-    <section className="challenge-page relative overflow-hidden py-4 sm:py-5 lg:py-6">
+    <section
+      className={cn(
+        "challenge-page relative py-4 sm:py-5 lg:py-6",
+        contest ? "contest-workspace overflow-x-clip" : "overflow-hidden",
+      )}
+    >
       <div
         aria-hidden
         className="app-motion-decorative challenge-grid-layer pointer-events-none absolute inset-0 opacity-32"
@@ -49,44 +55,71 @@ export function ChallengeWorkspace({ challenge, contest }: Props) {
       />
 
       <Container className="relative max-w-none 2xl:max-w-470">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Link
-            href={
-              contest
-                ? `/tournaments/${encodeURIComponent(contest.tournamentId)}`
-                : "/challenges"
-            }
-            className="challenge-focus-ring inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-(--app-option-border) bg-(--app-option-bg) px-3 text-[13px] font-semibold text-(--app-text-muted) transition-colors hover:border-(--app-option-active-border) hover:text-(--app-text-strong)"
+        {contest && (
+          <nav
+            aria-label="Workspace sections"
+            className="tournament-section-nav sticky z-10 mb-3 flex flex-wrap gap-1 rounded-xl p-1 lg:hidden"
           >
-            <ChevronLeft aria-hidden className="h-4 w-4" />
-            {contest ? "Back to contest" : "All challenges"}
-          </Link>
+            <a
+              className="tournament-focus rounded-lg px-3 py-2.5 text-sm font-medium"
+              href="#contest-problem"
+            >
+              Problem
+            </a>
+            <a
+              className="tournament-focus rounded-lg px-3 py-2.5 text-sm font-medium"
+              href="#contest-editor"
+            >
+              Code editor
+            </a>
+            <Link
+              className="tournament-focus rounded-lg px-3 py-2.5 text-sm font-medium"
+              href={`/tournaments/${encodeURIComponent(contest.tournamentId)}#submissions`}
+            >
+              Submissions
+            </Link>
+          </nav>
+        )}
+        {!contest && (
+          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Link
+              href="/challenges"
+              className="challenge-focus-ring inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-(--app-option-border) bg-(--app-option-bg) px-3 text-[13px] font-semibold text-(--app-text-muted) transition-colors hover:border-(--app-option-active-border) hover:text-(--app-text-strong)"
+            >
+              <ChevronLeft aria-hidden className="h-4 w-4" />
+              All challenges
+            </Link>
 
-          <div className="flex flex-wrap items-center gap-2 text-[12px] text-(--app-text-faint)">
-            <span className="challenge-panel-muted rounded-md px-2.5 py-1.5">
-              {challenge.acceptanceRate}% accepted
-            </span>
-            <span className="challenge-panel-muted rounded-md px-2.5 py-1.5">
-              {challenge.attempts.toLocaleString()} attempts
-            </span>
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-(--app-text-faint)">
+              <span className="challenge-panel-muted rounded-md px-2.5 py-1.5">
+                {challenge.acceptanceRate}% accepted
+              </span>
+              <span className="challenge-panel-muted rounded-md px-2.5 py-1.5">
+                {challenge.attempts.toLocaleString()} attempts
+              </span>
+            </div>
           </div>
-        </div>
+        )}
 
         <div
           ref={shellRef}
-          className="grid min-h-[calc(100dvh-10rem)] gap-3 lg:grid-cols-[minmax(22rem,var(--challenge-left-panel))_0.5rem_minmax(27rem,1fr)]"
+          className="grid min-h-[calc(100dvh-10rem)] grid-cols-1 gap-3 lg:grid-cols-[minmax(22rem,var(--challenge-left-panel))_0.5rem_minmax(27rem,1fr)]"
           style={workspaceStyle}
         >
           <ChallengeProblemPanel
+            id={contest ? "contest-problem" : undefined}
             challenge={challenge}
             activeTab={problemTab}
             submissions={submissions}
             onTabChange={setProblemTab}
+            contestId={contest?.tournamentId}
+            onSolutionAccessError={contest?.onSubmissionError}
           />
 
           <ChallengeWorkspaceResizeHandle onResizeStart={handleResizeStart} />
 
           <ChallengeWorkspaceEditorPanel
+            id={contest ? "contest-editor" : undefined}
             code={currentCode}
             customInput={customInput}
             executionStatus={executionStatus}
