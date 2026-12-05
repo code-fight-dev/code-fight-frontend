@@ -1,0 +1,93 @@
+name: Playwright E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playwright-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.0"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e e2e/smoke.spec.ts
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: playwright-smoke
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: code-fight-frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code-fight-frontend
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: code-fight-dev/code-fight-backend
+          ref: 74cf8258a32d8b611496456be903f9d31195d466
+          path: code-fight-backend
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: code-fight-dev/code-fight-judge
+          ref: 298e22e1c0defdc5edf955365439557c571f41e4
+          path: code-fight-judge
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.0"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Start isolated Backend, Judge and current Frontend
+        run: bun run test:e2e:stack:up
+      - name: Critical browser flows
+        run: bun run test:e2e:integration
+      - name: Collect service logs
+        if: always()
+        run: |
+          mkdir -p test-results
+          bun e2e/support/stack.ts logs > test-results/compose.log 2>&1
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: playwright-integration
+          path: |
+            code-fight-frontend/playwright-report/
+            code-fight-frontend/test-results/
+          retention-days: 7
+      - name: Remove isolated containers and database
+        if: always()
+        run: bun run test:e2e:stack:down
