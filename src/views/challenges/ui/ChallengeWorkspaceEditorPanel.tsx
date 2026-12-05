@@ -28,6 +28,7 @@ const CodeEditorPanel = dynamic(
 );
 
 type Props = {
+  id?: string;
   code: string;
   customInput: string;
   executionStatus: ExecutionStatus;
@@ -47,6 +48,7 @@ type Props = {
 };
 
 export function ChallengeWorkspaceEditorPanel({
+  id,
   code,
   customInput,
   executionStatus,
@@ -70,7 +72,10 @@ export function ChallengeWorkspaceEditorPanel({
     activeTestCaseIndex < testCases.length ? activeTestCaseIndex : 0;
 
   return (
-    <section className="challenge-panel flex min-h-136 flex-col overflow-hidden rounded-lg">
+    <section
+      id={id}
+      className="challenge-panel flex min-h-136 min-w-0 scroll-mt-40 flex-col overflow-hidden rounded-lg"
+    >
       <div className="challenge-panel-header flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center sm:justify-between">
         <LanguageSelector
           languages={languages}

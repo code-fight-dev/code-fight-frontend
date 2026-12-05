@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   changeTournamentStatus,
   publishSharedProblemSet,
+  publishSingleElimination,
   type TournamentDraft,
   type TournamentFormat,
 } from "@/entities/tournament";
@@ -32,6 +33,7 @@ export function PublishTournament({
   const [format, setFormat] = useState<TournamentFormat>("round_robin");
   const [taskSlugs, setTaskSlugs] = useState<string[]>([]);
   const shared = format === "shared_problem_set";
+  const elimination = format === "single_elimination";
 
   async function publish() {
     setPublishing(true);
@@ -48,6 +50,13 @@ export function PublishTournament({
           draft.id,
           draft.configVersion,
           taskSlugs,
+          buildTournamentSchedule(schedule),
+        );
+      } else if (elimination) {
+        await publishSingleElimination(
+          draft.id,
+          draft.configVersion,
+          taskSlug,
           buildTournamentSchedule(schedule),
         );
       } else
@@ -78,6 +87,7 @@ export function PublishTournament({
         >
           <option value="round_robin">Round-robin duels</option>
           <option value="shared_problem_set">Shared problem-set</option>
+          <option value="single_elimination">Single-elimination duels</option>
         </select>
       </label>
       {shared ? (
@@ -105,18 +115,20 @@ export function PublishTournament({
               ))}
             </select>
           </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={scheduled}
-              disabled={disabled || publishing}
-              onChange={(event) => setScheduled(event.target.checked)}
-            />
-            Schedule automatic start and end
-          </label>
+          {!elimination && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={scheduled}
+                disabled={disabled || publishing}
+                onChange={(event) => setScheduled(event.target.checked)}
+              />
+              Schedule automatic start and end
+            </label>
+          )}
         </>
       )}
-      {(shared || scheduled) && (
+      {(shared || elimination || scheduled) && (
         <TournamentScheduleFields
           values={schedule}
           disabled={Boolean(disabled || publishing)}

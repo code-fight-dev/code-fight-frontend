@@ -6,7 +6,6 @@ import {
   changeTournamentStatus,
   joinTournament,
   scheduleTournamentMatch,
-  getTournamentStatusLabel,
 } from "@/entities/tournament";
 import { startMatch } from "@/entities/match/client";
 import { useViewerSession } from "@/entities/viewer";
@@ -17,6 +16,12 @@ import { useTournamentBoard } from "./model/useTournamentBoard";
 import { TournamentStandings } from "./ui/TournamentStandings";
 import { TournamentFixtures } from "./ui/TournamentFixtures";
 import { ContestProblems } from "./ui/ContestProblems";
+import { TournamentBracketView } from "./ui/TournamentBracketView";
+import { TournamentFormatLabel, TournamentStatusBadge } from "./ui/TournamentMeta";
+import { TournamentProgress } from "./ui/TournamentProgress";
+import { TournamentSectionNav } from "./ui/TournamentSectionNav";
+import { TournamentClock } from "./ui/TournamentClock";
+import { ContestSubmissions } from "./ui/ContestSubmissions";
 
 export function TournamentBoardView({ id }: { id: string }) {
   const { viewer, isLoading } = useViewerSession();
@@ -36,6 +41,7 @@ export function TournamentBoardView({ id }: { id: string }) {
 
   const { tournament, standings, fixtures } = board;
   const shared = tournament.format === "shared_problem_set";
+  const elimination = tournament.format === "single_elimination";
   const roundRobin = !tournament.format || tournament.format === "round_robin";
   const registered = standings.some((entry) => entry.userId === viewer?.id);
   const canManage =
@@ -48,20 +54,61 @@ export function TournamentBoardView({ id }: { id: string }) {
     tournament.configVersion,
   ]);
   const registrationRejected = rejectedRegistration === registrationKey;
+  const ownStanding = standings.find((entry) => entry.userId === viewer?.id);
+  const hasProblems = shared && Boolean(board.problems?.length);
+  const hasBracket = elimination && Boolean(board.bracket?.slots.length);
+  const ownMatches = fixtures.filter(
+    (fixture) =>
+      fixture.matchId &&
+      (fixture.player1 === viewer?.username || fixture.player2 === viewer?.username) &&
+      (fixture.status === "pending" || fixture.status === "running"),
+  );
+  const currentMatch =
+    tournament.status === "running" && ownMatches.length === 1 ? ownMatches[0] : null;
+  const sections = [
+    { id: "overview", label: "Overview" },
+    ...(hasProblems ? [{ id: "problems", label: "Problems" }] : []),
+    ...(standings.length ? [{ id: "standings", label: "Standings" }] : []),
+    ...(hasBracket ? [{ id: "bracket", label: "Bracket" }] : []),
+    ...(roundRobin && fixtures.length ? [{ id: "matches", label: "Matches" }] : []),
+    ...(hasProblems && registered ? [{ id: "submissions", label: "Submissions" }] : []),
+  ];
 
   return (
-    <div aria-busy={busy} className="grid gap-8">
-      <header>
-        <h1 className="text-4xl font-semibold">{tournament.title}</h1>
+    <div aria-busy={busy} className="grid min-w-0 gap-6">
+      <header id="overview" className="tournament-section min-w-0">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <TournamentStatusBadge status={tournament.status} scheduled={scheduled} />
+          <TournamentFormatLabel format={tournament.format} />
+        </div>
+        <h1 className="text-3xl leading-tight font-semibold wrap-anywhere sm:text-4xl">
+          {tournament.title}
+        </h1>
         {tournament.description && (
-          <p className="mt-3 whitespace-pre-wrap">{tournament.description}</p>
+          <p className="mt-3 max-w-3xl text-sm leading-7 whitespace-pre-wrap text-(--app-text-muted)">
+            {tournament.description}
+          </p>
         )}
-        <p className="mt-3">{getTournamentStatusLabel(tournament.status, scheduled)}</p>
         <TournamentSchedule schedule={tournament} />
       </header>
       <div className="flex flex-wrap items-center gap-3">
         {registered && <span>Registered</span>}
-        {(shared || roundRobin) &&
+        {registered && hasProblems && tournament.status === "running" && (
+          <Button
+            href={`/tournaments/${encodeURIComponent(id)}/problems/${encodeURIComponent(board.problems![0].taskId)}`}
+          >
+            Continue contest
+          </Button>
+        )}
+        {currentMatch && (
+          <Button href={`/arena/match/${encodeURIComponent(currentMatch.matchId!)}`}>
+            Enter match
+          </Button>
+        )}
+        {tournament.status === "completed" && standings.length > 0 && (
+          <Button href="#standings">View results</Button>
+        )}
+        {(shared || roundRobin || elimination) &&
           tournament.status === "published" &&
           !registered &&
           (viewer ? (
@@ -124,24 +171,71 @@ export function TournamentBoardView({ id }: { id: string }) {
           Refresh results
         </Button>
       </div>
+      {tournament.status === "running" && <TournamentClock endsAt={tournament.endsAt} />}
+      {sections.length > 1 && <TournamentSectionNav sections={sections} />}
+      {ownStanding && tournament.status !== "published" && (
+        <TournamentProgress
+          entry={ownStanding}
+          shared={shared}
+          completed={tournament.status === "completed"}
+        />
+      )}
       {scheduled && tournament.status !== "completed" && (
-        <p className="text-sm text-(--app-text-soft)">
+        <p className="text-xs text-(--app-text-muted)">
           This tournament starts and ends automatically.
         </p>
       )}
       {error && <p role="alert">{error}</p>}
       {shared && (
         <>
-          <p className="text-sm text-(--app-text-soft)">
+          <p className="tournament-notice rounded-xl px-4 py-3 text-sm leading-6">
             {tournament.status === "completed"
               ? "Final contest results"
               : "After the submission deadline, results remain provisional while admitted solutions await Judge verdicts."}
           </p>
-          <ContestProblems id={id} problems={board.problems ?? []} />
+          {hasProblems ? (
+            <ContestProblems id={id} problems={board.problems ?? []} />
+          ) : (
+            <p>Problems will appear after the scheduled start.</p>
+          )}
         </>
       )}
-      {shared || roundRobin ? (
-        <TournamentStandings standings={standings} format={tournament.format} />
+      {elimination &&
+        board.bracket &&
+        (hasBracket || tournament.status === "completed") && (
+          <TournamentBracketView
+            key={`${tournament.id}:${viewer?.id ?? "guest"}`}
+            bracket={board.bracket}
+            fixtures={fixtures}
+            standings={standings}
+            status={tournament.status}
+            viewerId={viewer?.id}
+            canManage={canManage}
+            busy={busy}
+            confirmedMatches={confirmedMatches}
+            onSchedule={(fixtureId) =>
+              void act(() => scheduleTournamentMatch(id, fixtureId))
+            }
+            onReady={(matchId) =>
+              void act(async (signal) => {
+                await startMatch(matchId);
+                if (!signal.aborted)
+                  setConfirmedMatches((current) => [...current, matchId]);
+              })
+            }
+          />
+        )}
+      {elimination && !hasBracket && tournament.status !== "completed" && (
+        <p>The bracket will appear after the scheduled start.</p>
+      )}
+      {shared || roundRobin || elimination ? (
+        <TournamentStandings
+          standings={standings}
+          format={tournament.format}
+          viewerId={viewer?.id}
+          completed={tournament.status === "completed"}
+          submissionsAvailable={hasProblems && registered}
+        />
       ) : (
         <p>This tournament format is not supported yet.</p>
       )}
@@ -163,6 +257,13 @@ export function TournamentBoardView({ id }: { id: string }) {
                 setConfirmedMatches((current) => [...current, matchId]);
             })
           }
+        />
+      )}
+      {hasProblems && registered && viewer && (
+        <ContestSubmissions
+          key={`${id}:${viewer.id}`}
+          tournamentId={id}
+          problems={board.problems!}
         />
       )}
     </div>
