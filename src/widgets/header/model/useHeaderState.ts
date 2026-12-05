@@ -67,7 +67,7 @@ export function useHeaderState() {
 
   useEffect(() => {
     const closeMenuOnResize = () => {
-      if (window.innerWidth >= 1024) {
+      if (window.innerWidth >= 1280) {
         setIsMenuOpen(false);
       }
     };
