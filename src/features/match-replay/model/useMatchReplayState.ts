@@ -16,6 +16,7 @@ import {
 import { useReplayClock } from "./replay-state/useReplayClock";
 import { useReplayLoader } from "./replay-state/useReplayLoader";
 import type { MatchReplayLoadState, UseMatchReplayStateResult } from "./types";
+import { buildReplayActivity } from "./activity";
 
 export function useMatchReplayState(matchId: string): UseMatchReplayStateResult {
   const { viewer } = useViewerSession();
@@ -26,6 +27,7 @@ export function useMatchReplayState(matchId: string): UseMatchReplayStateResult 
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [activePlayerId, setActivePlayerIdState] = useState<string | null>(null);
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
+  const [currentSeq, setCurrentSeq] = useState<number | undefined>();
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(DEFAULT_PLAYBACK_SPEED);
 
@@ -75,7 +77,7 @@ export function useMatchReplayState(matchId: string): UseMatchReplayStateResult 
 
     try {
       return {
-        viewState: playback.resolveAtTime(safeCurrentTimeMs),
+        viewState: playback.resolveAtTime(safeCurrentTimeMs, currentSeq),
         playbackErrorMessage: null as string | null,
       };
     } catch (error) {
@@ -85,7 +87,7 @@ export function useMatchReplayState(matchId: string): UseMatchReplayStateResult 
           error instanceof Error ? error.message : "Replay timeline is invalid.",
       };
     }
-  }, [playback, safeCurrentTimeMs]);
+  }, [playback, safeCurrentTimeMs, currentSeq]);
 
   const playbackErrorMessage =
     playbackBuildResult.playbackErrorMessage ?? viewStateResult.playbackErrorMessage;
@@ -115,6 +117,10 @@ export function useMatchReplayState(matchId: string): UseMatchReplayStateResult 
     players,
     activePlayerId,
     checkpoints,
+    activity:
+      replay && activePlayerId && canViewSourceCode
+        ? buildReplayActivity(replay, activePlayerId)
+        : [],
     currentCheckpointIndex: clampIndex(
       currentCheckpointIndex,
       Math.max(0, checkpoints.length - 1),
@@ -128,11 +134,13 @@ export function useMatchReplayState(matchId: string): UseMatchReplayStateResult 
     currentTimeMs: safeCurrentTimeMs,
     durationMs,
     setActivePlayerId: (playerId) => {
+      setCurrentSeq(undefined);
       setActivePlayerIdState(playerId);
       setCurrentTimeMs(0);
       setIsPlaying(false);
     },
-    seekToTime: (timeMs) => {
+    seekToTime: (timeMs, seq) => {
+      setCurrentSeq(seq);
       setCurrentTimeMs(clampTime(timeMs, durationMs));
       setIsPlaying(false);
     },
@@ -144,9 +152,11 @@ export function useMatchReplayState(matchId: string): UseMatchReplayStateResult 
       }
 
       setCurrentTimeMs(clampTime(checkpoint.tMs, durationMs));
+      setCurrentSeq(checkpoint.seq);
       setIsPlaying(false);
     },
     togglePlayback: () => {
+      setCurrentSeq(undefined);
       if (durationMs <= 0) {
         return;
       }

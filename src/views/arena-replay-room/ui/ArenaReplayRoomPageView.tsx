@@ -7,6 +7,7 @@ import { Container } from "@/shared/ui/Container";
 import { ReplayMonacoLoadingView } from "./code-editor/ReplayMonacoLoadingView";
 import { ArenaReplayHeaderBar } from "./ArenaReplayHeaderBar";
 import { ArenaReplayTimelinePanel } from "./ArenaReplayTimelinePanel";
+import { ReplayEventsPanel } from "./ReplayEventsPanel";
 
 const ArenaReplayCodePanel = dynamic(
   () => import("./ArenaReplayCodePanel").then((module) => module.ArenaReplayCodePanel),
@@ -29,6 +30,7 @@ export function ArenaReplayRoomPageView({ matchId }: Props) {
     players,
     activePlayerId,
     checkpoints,
+    activity = [],
     currentCheckpointIndex,
     currentTimeMs,
     durationMs,
@@ -127,7 +129,7 @@ export function ArenaReplayRoomPageView({ matchId }: Props) {
           ) : null}
         </div>
 
-        <div className="grid min-h-[calc(100dvh-14rem)] grid-cols-1 gap-3 lg:grid-cols-[21rem_minmax(0,1fr)]">
+        <div className="grid min-h-[calc(100dvh-14rem)] grid-cols-1 gap-3 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_16rem]">
           <ArenaReplayTimelinePanel
             checkpoints={checkpoints}
             currentCheckpointIndex={currentCheckpointIndex}
@@ -148,6 +150,9 @@ export function ArenaReplayRoomPageView({ matchId }: Props) {
             verdict={currentCheckpoint?.verdict}
             status={currentCheckpoint?.status}
           />
+          <div className="lg:col-span-2 xl:col-span-1">
+            <ReplayEventsPanel events={activity} onSeek={seekToTime} />
+          </div>
         </div>
       </Container>
     </section>

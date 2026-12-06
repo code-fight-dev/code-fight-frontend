@@ -9,6 +9,8 @@ import {
 import type { Match, MatchReplay, MatchSubmission, QueueResult } from "../model/types";
 import { requestNoContent, requestParsed } from "./lib/http";
 import { requireNormalizedId } from "./lib/params";
+import { getReplayRecording } from "./replayCapture";
+import { isRecord, managementRequest } from "@/shared/api/management";
 
 export type JoinQueueInput = {
   taskMode: "normal" | "hard";
@@ -17,6 +19,7 @@ export type JoinQueueInput = {
 };
 
 export type CreateMatchSubmissionPayload = {
+  replay?: { action_id: string; t_ms: number };
   language: string;
   languageVersion: string;
   sourceCode: string;
@@ -134,6 +137,7 @@ export async function createMatchSubmission(
         language: payload.language,
         language_version: payload.languageVersion,
         source_code: payload.sourceCode,
+        ...(payload.replay ? { replay: payload.replay } : {}),
       }),
     },
     fallbackMessage: "Failed to submit match solution",
@@ -148,7 +152,7 @@ export async function getMatchReplay(
 ): Promise<MatchReplay> {
   const normalizedMatchID = requireNormalizedId(matchId, "Match id");
 
-  return requestParsed({
+  const replay = await requestParsed({
     input: `${API_BASE_URL}/api/matches/${encodeURIComponent(normalizedMatchID)}/replay`,
     init: {
       method: "GET",
@@ -160,4 +164,26 @@ export async function getMatchReplay(
     parser: parseMatchReplayFromSnakeCase,
     invalidMessage: "Invalid match replay response",
   });
+  if (replay.recordingVersion !== 2) return replay;
+  const path = `/matches/${encodeURIComponent(normalizedMatchID)}/replay/tracks`;
+  const tracks = await managementRequest(path, { signal });
+  if (!isRecord(tracks) || !Array.isArray(tracks.items))
+    throw new Error("Invalid replay tracks");
+  replay.timeline.tracks = [];
+  for (const track of tracks.items) {
+    if (!isRecord(track) || typeof track.user_id !== "string")
+      throw new Error("Invalid replay player");
+    const recording = await getReplayRecording(
+      `${path}/${encodeURIComponent(track.user_id)}`,
+      signal,
+    );
+    replay.timeline.tracks.push(recording.track);
+    replay.timeline.events = replay.timeline.events
+      .filter((event) => event.userId !== recording.track.userId)
+      .concat(recording.timeline.events);
+    replay.timeline.snapshots = replay.timeline.snapshots
+      .filter((snapshot) => snapshot.userId !== recording.track.userId)
+      .concat(recording.timeline.snapshots);
+  }
+  return replay;
 }

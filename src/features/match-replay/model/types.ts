@@ -1,3 +1,5 @@
+import type { ReplayActivity } from "./activity";
+
 export type MatchReplayLoadState = "loading" | "ready" | "error";
 
 export type ReplayMatchInfo = {
@@ -19,6 +21,7 @@ export type ReplayPlayer = {
 };
 
 export type MatchReplayCheckpoint = {
+  seq?: number;
   id: string;
   label: string;
   tMs: number;
@@ -38,6 +41,7 @@ export type ReplayViewState = {
 };
 
 export type UseMatchReplayStateResult = {
+  activity?: ReplayActivity[];
   loadState: MatchReplayLoadState;
   errorMessage: string | null;
   playbackErrorMessage: string | null;
@@ -56,7 +60,7 @@ export type UseMatchReplayStateResult = {
   currentTimeMs: number;
   durationMs: number;
   setActivePlayerId: (playerId: string) => void;
-  seekToTime: (timeMs: number) => void;
+  seekToTime: (timeMs: number, seq?: number) => void;
   seekToCheckpoint: (index: number) => void;
   togglePlayback: () => void;
   setPlaybackSpeed: (value: number) => void;

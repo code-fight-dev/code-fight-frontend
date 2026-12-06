@@ -20,6 +20,8 @@ import { useArenaRoomPolling, useArenaRoomRealtime } from "./realtime";
 import { pollSubmissionUntilFinal } from "./submission";
 import { toTaskSubmissionFromMatchSubmission } from "./adapters";
 import type { ArenaRoomWorkspaceTab, UseArenaRoomStateResult } from "./types";
+import { useReplayCapture } from "@/features/match-replay/model/capture/useReplayCapture";
+import { isManagementAccessError } from "@/shared/api/management";
 
 export function useArenaRoomState(matchId: string): UseArenaRoomStateResult {
   const { viewer } = useViewerSession();
@@ -144,6 +146,39 @@ export function useArenaRoomState(matchId: string): UseArenaRoomStateResult {
   });
 
   const currentCode = selectedLanguage ? (codeByLanguage[selectedLanguage] ?? "") : "";
+  const rejectAccess = useCallback(() => {
+    setChallenge(null);
+    setCodeByLanguage({});
+    setOwnSubmission(null);
+    setLoadState("error");
+    setErrorMessage(
+      "Your session no longer has access to this match. Sign in again to continue.",
+    );
+  }, []);
+  const replayCapture = useReplayCapture({
+    scopePath: `/matches/${encodeURIComponent(matchId)}/replay`,
+    viewerId,
+    enabled: loadState === "ready" && match?.status === "running",
+    recover:
+      loadState === "ready" &&
+      (match?.status === "finished" || match?.status === "cancelled"),
+    language: selectedLanguage,
+    sourceCode: currentCode,
+    onAccessError: rejectAccess,
+    onRestore: (language, sourceCode, drafts) => {
+      if (!challenge?.supportedLanguages.includes(language as ChallengeLanguage)) return;
+      setSelectedLanguage(language as ChallengeLanguage);
+      setCodeByLanguage((current) => ({
+        ...current,
+        ...Object.fromEntries(
+          Object.entries(drafts).filter(([id]) =>
+            challenge.supportedLanguages.includes(id as ChallengeLanguage),
+          ),
+        ),
+        [language]: sourceCode,
+      }));
+    },
+  });
 
   const submitSolution = useCallback(async () => {
     if (loadState !== "ready" || !match || !challenge || !selectedLanguage) {
@@ -172,14 +207,20 @@ export function useArenaRoomState(matchId: string): UseArenaRoomStateResult {
       `Submission queued for ${selectedLanguage} ${languageVersion}. Waiting for judge...`,
     );
 
+    const recording = replayCapture.recorder.current;
+    const replayActionId = crypto.randomUUID();
+    const correlation = recording?.action("submit", replayActionId);
     try {
+      void recording?.finish().catch(() => {});
       const createdSubmission = await createMatchSubmission(match.id, {
         language: selectedLanguage,
         languageVersion,
         sourceCode: currentCode,
+        ...(correlation ? { replay: correlation } : {}),
       });
       const createdTaskSubmission =
         toTaskSubmissionFromMatchSubmission(createdSubmission);
+      recording?.bindExecution("submit", replayActionId, createdSubmission.id);
 
       if (!isMountedRef.current) {
         return;
@@ -205,6 +246,8 @@ export function useArenaRoomState(matchId: string): UseArenaRoomStateResult {
       }
 
       setOwnSubmission(submission);
+      recording?.verdict(replayActionId, submission.id, submission);
+      void recording?.finish().catch(() => {});
       setSubmissionStatus(
         submission.status === "failed" || !isFinalSubmissionStatus(submission.status)
           ? "error"
@@ -215,6 +258,11 @@ export function useArenaRoomState(matchId: string): UseArenaRoomStateResult {
       if (error instanceof DOMException && error.name === "AbortError") {
         return;
       }
+      if (isManagementAccessError(error)) {
+        recording?.revoke();
+        rejectAccess();
+        return;
+      }
 
       const message = error instanceof Error ? error.message : "Submission failed";
       setSubmissionStatus("error");
@@ -222,7 +270,15 @@ export function useArenaRoomState(matchId: string): UseArenaRoomStateResult {
     } finally {
       submissionAbortRef.current = null;
     }
-  }, [challenge, currentCode, loadState, match, selectedLanguage]);
+  }, [
+    challenge,
+    currentCode,
+    loadState,
+    match,
+    selectedLanguage,
+    replayCapture.recorder,
+    rejectAccess,
+  ]);
 
   const surrenderMatch = useCallback(async () => {
     if (loadState !== "ready" || !match || isSurrendering) {
@@ -275,6 +331,9 @@ export function useArenaRoomState(matchId: string): UseArenaRoomStateResult {
     currentCode,
     submissionStatus,
     outputMessage,
+    replayCaptureError: replayCapture.error,
+    takeOverReplay: replayCapture.takeOver,
+    isReplayInitializing: replayCapture.initializing,
     activeWorkspaceTab,
     ownSubmission,
     isSubmitting: submissionStatus === "running",
@@ -287,16 +346,22 @@ export function useArenaRoomState(matchId: string): UseArenaRoomStateResult {
     opponentSolved: perspective.opponentSolved,
     setActiveWorkspaceTab,
     setSelectedLanguage: (language) => {
+      replayCapture.recorder.current?.language(
+        language,
+        codeByLanguage[language] ?? challenge?.starterCodeByLanguage[language] ?? "",
+      );
       setSelectedLanguage(language);
       setCodeByLanguage((current) => ({
         ...current,
         [language]: current[language] ?? challenge?.starterCodeByLanguage[language] ?? "",
       }));
     },
-    setCurrentCode: (value) => {
+    setCurrentCode: (value, changes) => {
       if (!selectedLanguage) {
         return;
       }
+
+      replayCapture.recorder.current?.change(value, changes);
 
       setCodeByLanguage((current) => ({
         ...current,

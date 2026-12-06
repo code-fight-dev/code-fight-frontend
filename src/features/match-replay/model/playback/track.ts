@@ -7,6 +7,7 @@ import {
 } from "./checkpoints";
 import { filterPlayerEvents, filterPlayerSnapshots } from "./timeline";
 import type { ReplaySnapshotPoint, ReplayTrack } from "./types";
+import { buildReplayActivity } from "../activity";
 
 const FALLBACK_SUBMISSION_SNAPSHOT_SEQ_BASE = 1_000_000_000;
 
@@ -66,7 +67,10 @@ export function buildTrack(
 ): ReplayTrack {
   const initialLanguage = resolveInitialLanguage(replay, playerId, challenge);
   const initialSourceCode = resolveInitialSourceCode(initialLanguage, challenge);
-  const startTimestamp = resolveMatchStartTimestamp(replay);
+  const recording = replay.timeline.tracks?.find((track) => track.userId === playerId);
+  const startTimestamp = recording
+    ? Date.parse(recording.startedAt)
+    : resolveMatchStartTimestamp(replay);
 
   const playerSubmissions = replay.timeline.submissions
     .filter((submission) => submission.userId === playerId)
@@ -86,9 +90,20 @@ export function buildTrack(
   return {
     initialLanguage,
     initialSourceCode,
-    durationMs: Math.max(0, replay.timeline.durationMs),
+    durationMs: Math.max(0, recording?.durationMs ?? replay.timeline.durationMs),
     events,
     snapshots: snapshots.length > 0 ? snapshots : fallbackSnapshots,
-    checkpoints: buildSubmissionCheckpoints(playerSubmissions, startTimestamp),
+    checkpoints: recording
+      ? [
+          { id: "start", label: "Start", tMs: 0 },
+          ...buildReplayActivity(replay, playerId).map((activity) => ({
+            id: activity.id,
+            seq: activity.seq,
+            label: activity.label,
+            tMs: activity.tMs,
+            submissionId: activity.executionId,
+          })),
+        ]
+      : buildSubmissionCheckpoints(playerSubmissions, startTimestamp),
   };
 }
