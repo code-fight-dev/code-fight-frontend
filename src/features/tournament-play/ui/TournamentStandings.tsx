@@ -4,7 +4,11 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeftRight, ListFilter } from "lucide-react";
-import { formatContestPenalty, type TournamentStanding } from "@/entities/tournament";
+import {
+  formatContestPenalty,
+  type TournamentStanding,
+  type ContestProblem,
+} from "@/entities/tournament";
 import { ContestRatingChange } from "@/entities/tournament/ui/ContestRatingChange";
 import { Button } from "@/shared/ui/Button";
 import { TournamentProgress } from "./TournamentProgress";
@@ -16,12 +20,14 @@ export function TournamentStandings({
   viewerId,
   completed = false,
   submissionsAvailable = false,
+  replay,
 }: {
   standings: TournamentStanding[];
   format?: string;
   viewerId?: string;
   completed?: boolean;
   submissionsAvailable?: boolean;
+  replay?: { tournamentId: string; problems: ContestProblem[] };
 }) {
   const shared = format === "shared_problem_set";
   const [query, setQuery] = useState("");
@@ -208,6 +214,17 @@ export function TournamentStandings({
                 title={selected.username + "'s result"}
               />
               <div className="mt-3 flex flex-wrap items-center gap-4">
+                {completed &&
+                  shared &&
+                  replay?.problems.map((problem) => (
+                    <Link
+                      key={problem.taskId}
+                      href={`/tournaments/${encodeURIComponent(replay.tournamentId)}/problems/${encodeURIComponent(problem.taskId)}/replay?userId=${encodeURIComponent(selected.userId)}`}
+                      className="tournament-focus rounded-md text-sm font-semibold text-(--app-accent-text)"
+                    >
+                      Replay {problem.position}. {problem.title}
+                    </Link>
+                  ))}
                 <Link
                   prefetch={false}
                   href={"/u/" + encodeURIComponent(selected.username)}

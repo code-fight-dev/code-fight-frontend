@@ -8,6 +8,7 @@ import { isRecord } from "../model/parsers/scalars";
 import type { ChallengeLanguage, CodeRun, TaskSubmission } from "../model/types";
 
 type BaseExecutionPayload = {
+  replay?: { action_id: string; t_ms: number; tournament_id?: string };
   language: ChallengeLanguage;
   languageVersion: string;
   sourceCode: string;
@@ -69,7 +70,12 @@ async function requestCodeRun(
   const body = await parseResponseBody(response);
 
   if (!response.ok) {
-    throw new Error(getErrorMessage(body, fallbackMessage));
+    throw new ManagementError(
+      getErrorMessage(body, fallbackMessage),
+      response.status,
+      undefined,
+      response.headers.get("X-Request-ID") ?? undefined,
+    );
   }
 
   const codeRun = parseCodeRunFromSnakeCase(body);
@@ -102,6 +108,7 @@ export async function createTaskSubmission(
         language: payload.language,
         language_version: payload.languageVersion,
         source_code: payload.sourceCode,
+        ...(payload.replay ? { replay: payload.replay } : {}),
       }),
       signal,
     },
@@ -124,6 +131,7 @@ export async function createContestSubmission(
         language: payload.language,
         language_version: payload.languageVersion,
         source_code: payload.sourceCode,
+        ...(payload.replay ? { replay: payload.replay } : {}),
       },
     },
   );
@@ -183,6 +191,7 @@ export async function createTaskRun(
         language: payload.language,
         language_version: payload.languageVersion,
         source_code: payload.sourceCode,
+        ...(payload.replay ? { replay: payload.replay } : {}),
         ...(hasCustomInput
           ? {
               custom_test: {

@@ -235,6 +235,11 @@ export function TournamentBoardView({ id }: { id: string }) {
           viewerId={viewer?.id}
           completed={tournament.status === "completed"}
           submissionsAvailable={hasProblems && registered}
+          replay={
+            shared && registered && tournament.status === "completed"
+              ? { tournamentId: id, problems: board.problems ?? [] }
+              : undefined
+          }
         />
       ) : (
         <p>This tournament format is not supported yet.</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { managementRequest } from "@/shared/api/management";
+import { isManagementAccessError, managementRequest } from "@/shared/api/management";
 import {
   PROGRAMMING_LANGUAGE_BY_ID,
   toTaskSubmissionSummary,
@@ -41,6 +41,7 @@ export function useChallengeExecution({
   customInput,
   onOpenConsole,
   contest,
+  replay,
 }: UseChallengeExecutionParams): UseChallengeExecutionResult {
   const tournamentId = contest?.tournamentId;
   const pollingTimeoutRef = useRef<number | null>(null);
@@ -232,6 +233,7 @@ export function useChallengeExecution({
       `${actionLabel} queued for ${selectedLanguageMeta.label} ${languageVersion}.\n\nWaiting for judge queue...`,
     );
 
+    const replayAction = replay?.beginAction(action);
     try {
       if (action === "run") {
         const createdRun = await createTaskRun(
@@ -240,10 +242,12 @@ export function useChallengeExecution({
             language: selectedLanguage,
             languageVersion,
             sourceCode,
+            ...(replayAction?.correlation ? { replay: replayAction.correlation } : {}),
             ...(customInputProvided ? { customTestInput: customInput } : {}),
           },
           controller.signal,
         );
+        replayAction?.created(createdRun.id);
 
         setOutputMessage(
           getExecutionSummaryLines(actionLabel, createdRun, { customInputProvided }),
@@ -255,6 +259,7 @@ export function useChallengeExecution({
           actionLabel,
           customInputProvided,
         );
+        replayAction?.settled(codeRun);
 
         setExecutionStatus("ran");
         setOutputMessage(
@@ -277,9 +282,11 @@ export function useChallengeExecution({
             language: selectedLanguage,
             languageVersion,
             sourceCode,
+            ...(replayAction?.correlation ? { replay: replayAction.correlation } : {}),
           },
           controller.signal,
         );
+        replayAction?.created(createdSubmission.id);
 
         setSubmissions((current) =>
           upsertSubmission(current, toTaskSubmissionSummary(createdSubmission)),
@@ -291,6 +298,7 @@ export function useChallengeExecution({
           controller.signal,
           actionLabel,
         );
+        replayAction?.settled(submission);
 
         setSubmissions((current) =>
           upsertSubmission(current, toTaskSubmissionSummary(submission)),
@@ -320,7 +328,10 @@ export function useChallengeExecution({
         return;
       }
 
-      if (action === "submit") contest?.onSubmissionError(error);
+      replayAction?.failed?.(error);
+
+      if (action === "submit" || isManagementAccessError(error))
+        contest?.onSubmissionError(error);
 
       setExecutionStatus("error");
       setOutputMessage(getActionFailureMessage(actionLabel, error));

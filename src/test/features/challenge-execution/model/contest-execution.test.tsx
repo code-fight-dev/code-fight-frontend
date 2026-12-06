@@ -4,6 +4,7 @@ import {
   createContestSubmission,
   createTaskSubmission,
   getSubmission,
+  createTaskRun,
 } from "@/entities/challenge/client";
 import { useChallengeExecution } from "@/features/challenge-execution";
 import { ManagementError } from "@/shared/api/management";
@@ -34,6 +35,34 @@ function params() {
   };
 }
 describe("contest execution through the existing workspace", () => {
+  it.each(["run", "submit"] as const)(
+    "sends replay correlation in the initial %s request before a response or navigation",
+    async (action) => {
+      // Given
+      const input = params();
+      const correlation = {
+        action_id: "action",
+        t_ms: 135000,
+        tournament_id: input.contest.tournamentId,
+      };
+      const replayAction = { correlation, created: vi.fn(), settled: vi.fn() };
+      const replay = { beginAction: vi.fn().mockReturnValue(replayAction) };
+      const endpoint = action === "run" ? createTaskRun : createContestSubmission;
+      vi.mocked(endpoint).mockReturnValue(new Promise<never>(() => {}));
+      const { result, unmount } = renderHook(() =>
+        useChallengeExecution({ ...input, replay }),
+      );
+      // When
+      act(() => result.current.handleAction(action));
+      unmount();
+      // Then
+      const args = vi.mocked(endpoint).mock.calls[0];
+      expect(args).toContainEqual(expect.objectContaining({ replay: correlation }));
+      expect((args.at(-1) as AbortSignal).aborted).toBe(true);
+      expect(replayAction.created).not.toHaveBeenCalled();
+    },
+  );
+
   it("permits a subsequent successful submission after a temporary 409", async () => {
     const input = params();
     vi.mocked(createContestSubmission)

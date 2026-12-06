@@ -15,7 +15,12 @@ export class ManagementError extends Error {
 
 export async function managementRequest(
   path: string,
-  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  options: {
+    method?: string;
+    body?: unknown;
+    signal?: AbortSignal;
+    keepalive?: boolean;
+  } = {},
 ): Promise<unknown> {
   let receivedResponse: Response | undefined;
   try {
@@ -25,6 +30,7 @@ export async function managementRequest(
         credentials: "include",
         cache: "no-store",
         signal,
+        ...(options.keepalive ? { keepalive: true } : {}),
         ...(options.body !== undefined
           ? {
               headers: { "Content-Type": "application/json" },

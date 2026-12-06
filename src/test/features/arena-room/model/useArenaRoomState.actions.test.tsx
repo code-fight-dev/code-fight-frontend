@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
+import { ManagementError } from "@/shared/api/management";
 
 import {
   ArenaRoomHarness,
@@ -17,6 +18,36 @@ describe("useArenaRoomState actions", () => {
   beforeEach(() => {
     resetUseArenaRoomStateTestState();
   });
+
+  it.each([401, 403])(
+    "clears private Arena data when verdict polling loses access with HTTP %s",
+    async (status) => {
+      // Given
+      const mocks = getArenaRoomMocks();
+      mocks.pollSubmissionUntilFinal.mockRejectedValue(
+        new ManagementError("Denied", status),
+      );
+      render(<ArenaRoomHarness />);
+      await waitFor(() =>
+        expect(screen.getByTestId("load-state")).toHaveTextContent("ready"),
+      );
+      // When
+      fireEvent.click(screen.getByRole("button", { name: "submit" }));
+      await waitFor(() =>
+        expect(screen.getByTestId("load-state")).toHaveTextContent("error"),
+      );
+      // Then
+      expect(screen.getByTestId("current-code")).toBeEmptyDOMElement();
+      expect(screen.getByTestId("own-submission-id")).toHaveTextContent("none");
+      expect(screen.getByTestId("error-message")).toHaveTextContent(
+        "no longer has access",
+      );
+      // When
+      fireEvent.click(screen.getByRole("button", { name: "submit" }));
+      // Then
+      expect(mocks.createMatchSubmission).toHaveBeenCalledOnce();
+    },
+  );
 
   it("shows bootstrap error message when initial load fails", async () => {
     const mocks = getArenaRoomMocks();
