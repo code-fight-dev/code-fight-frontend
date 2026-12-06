@@ -5,12 +5,14 @@ import {
   createTournamentStandingFixture,
 } from "../src/test/fixtures/tournament";
 import { createSubmissionSummaryFixture } from "../src/test/features/challenge-execution/model/fixtures";
+import { disableSpeculativePrefetch } from "./fixtures/compose-navigation";
 
 const api = process.env.PLAYWRIGHT_COMPOSE_API_URL;
 test.skip(!api, "Set PLAYWRIGHT_COMPOSE_API_URL to the local Compose Backend");
 test.setTimeout(180_000);
 
 async function signUp(page: Page, baseURL: string | undefined) {
+  await disableSpeculativePrefetch(page.context());
   expect(["localhost", "127.0.0.1"]).toContain(new URL(api!).hostname);
   expect(new URL(baseURL!).hostname).toBe(new URL(api!).hostname);
   page.setDefaultTimeout(45_000);
@@ -57,6 +59,25 @@ async function mockContest(page: Page, user: { id: string; username: string }) {
     (url) => url.pathname === `/api/tasks/id/${task.taskId}`,
     (route) => route.fulfill({ json: { task } }),
   );
+  await page.route(
+    `**/api/tournaments/tournament-id/problems/${task.taskId}/replay/**`,
+    async (route) => {
+      const body = route.request().postDataJSON();
+      await route.fulfill({
+        json: route.request().url().endsWith("/session")
+          ? {
+              version: 2,
+              started_at: new Date().toISOString(),
+              elapsed_ms: 0,
+              last_seq: 0,
+              last_t_ms: 0,
+              language: body.language,
+              source_code: body.source_code,
+            }
+          : { last_seq: body.events?.at(-1)?.seq ?? body.seq ?? 0 },
+      });
+    },
+  );
   return {
     task,
     board,
@@ -66,11 +87,62 @@ async function mockContest(page: Page, user: { id: string; username: string }) {
 }
 
 async function editCode(page: Page, source: string) {
-  const editor = page.getByLabel("Editor content", { exact: true });
+  const editor = page.getByRole("textbox", { name: /Editor content/ }).first();
   await expect(editor).toBeVisible({ timeout: 90_000 });
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.insertText(source);
+}
+
+for (const failure of ["404", "offline"] as const) {
+  test(`replay session ${failure} leaves contest editing and submission available`, async ({
+    page,
+    baseURL,
+  }) => {
+    // Given
+    const user = await signUp(page, baseURL);
+    const { task, endpoint, path } = await mockContest(page, user);
+    await page.route("**/replay/session", (route) =>
+      failure === "offline"
+        ? route.abort("internetdisconnected")
+        : route.fulfill({ status: 404, json: { error: "Replay unavailable" } }),
+    );
+    let submittedSource = "";
+    await page.route(endpoint, async (route) => {
+      submittedSource = route.request().postDataJSON().source_code;
+      await route.fulfill({
+        status: 201,
+        json: {
+          id: "fail-open-submission",
+          task_id: task.taskId,
+          user_id: user.id,
+          tournament_id: "tournament-id",
+          language: "typescript",
+          language_version: task.languageVersions.typescript,
+          source_code: submittedSource,
+          status: "finished",
+          verdict: "accepted",
+          passed_tests: 2,
+          total_tests: 2,
+          score: 100,
+          created_at: "2026-12-01T18:30:00Z",
+          updated_at: "2026-12-01T18:30:01Z",
+        },
+      });
+    });
+    // When
+    await page.goto(path);
+    await expect(
+      page.getByText("Replay is unavailable. You can continue solving this problem."),
+    ).toBeVisible();
+    await editCode(page, "// editing remains available");
+    await page.getByRole("button", { name: "Submit to contest", exact: true }).click();
+    // Then
+    await expect(
+      page.locator("pre").filter({ hasText: "Verdict: Accepted" }),
+    ).toBeVisible();
+    expect(submittedSource).toBe("// editing remains available");
+  });
 }
 
 for (const time of ["2099-01-01T00:00:00Z", "2000-01-01T00:00:00Z"]) {
@@ -182,7 +254,9 @@ for (const loss of ["logout", "forbidden"] as const) {
       ).toBe(200);
     } else forbidden = true;
     await expect(
-      page.getByRole("alert").filter({ hasText: "no longer has access" }),
+      page
+        .getByRole("alert")
+        .filter({ hasText: "no longer has access to contest submissions" }),
     ).toBeVisible({
       timeout: 15_000,
     });
