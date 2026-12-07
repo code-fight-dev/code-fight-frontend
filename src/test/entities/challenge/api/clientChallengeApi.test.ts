@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getChallengeByTaskId } from "@/entities/challenge/client";
 import { ManagementError } from "@/shared/api/management";
+import { REQUEST_TIMEOUT_MS, RequestTimeoutError } from "@/shared/api/requestDeadline";
+import { createDeferred } from "@/test/helpers/deferred";
 
 function createTaskPayload(overrides: Record<string, unknown> = {}) {
   return {
@@ -16,6 +18,7 @@ function createTaskPayload(overrides: Record<string, unknown> = {}) {
 
 describe("challenge client api: getChallengeByTaskId", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -137,8 +140,75 @@ describe("challenge client api: getChallengeByTaskId", () => {
         method: "GET",
         credentials: "include",
         cache: "no-store",
-        signal,
+        signal: expect.any(AbortSignal),
       },
     );
+  });
+
+  it.each(["fetch", "body"])(
+    "bounds a stalled %s with the request deadline",
+    async (stage) => {
+      // Given
+      vi.useFakeTimers();
+      const stalled = createDeferred<Response>();
+      const fetchMock = vi.fn().mockReturnValue(stalled.promise);
+      if (stage === "body") {
+        fetchMock.mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: () => createDeferred<unknown>().promise,
+        });
+      }
+      vi.stubGlobal("fetch", fetchMock);
+      const request = getChallengeByTaskId("task-1");
+      const rejected = expect(request).rejects.toBeInstanceOf(RequestTimeoutError);
+
+      // When
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+
+      // Then
+      await rejected;
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    },
+  );
+
+  it.each(["fetch", "body"])("preserves caller cancellation during %s", async (stage) => {
+    // Given
+    const controller = new AbortController();
+    const reason = new Error("Navigation cancelled");
+    const body = createDeferred<unknown>();
+    const fetchMock = vi.fn().mockReturnValue(createDeferred<Response>().promise);
+    if (stage === "body") {
+      fetchMock.mockResolvedValue({ ok: true, status: 200, json: () => body.promise });
+    }
+    vi.stubGlobal("fetch", fetchMock);
+    const request = getChallengeByTaskId("task-1", controller.signal);
+    const rejected = expect(request).rejects.toBe(reason);
+    await Promise.resolve();
+
+    // When
+    controller.abort(reason);
+
+    // Then
+    await rejected;
+    expect(fetchMock.mock.calls[0][1].signal.reason).toBe(reason);
+  });
+
+  it("requests tournament-scoped history without changing practice requests", async () => {
+    // Given
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => Response.json({ task: createTaskPayload() }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    // When
+    await getChallengeByTaskId("task-1", undefined, "contest/one");
+    await getChallengeByTaskId("task-1");
+
+    // Then
+    expect(fetchMock.mock.calls[0][0]).toMatch(
+      /\/api\/tasks\/id\/task-1\?tournamentId=contest%2Fone$/,
+    );
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/api\/tasks\/id\/task-1$/);
   });
 });

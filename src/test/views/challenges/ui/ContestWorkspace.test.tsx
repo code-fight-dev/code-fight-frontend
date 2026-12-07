@@ -9,6 +9,7 @@ import { createSharedContestFixture } from "@/test/fixtures/tournament";
 import { createViewerFixture } from "@/test/fixtures/viewer";
 import { createSubmissionSummaryFixture } from "@/test/features/challenge-execution/model/fixtures";
 import { ManagementError } from "@/shared/api/management";
+import { REQUEST_TIMEOUT_MS } from "@/shared/api/requestDeadline";
 import { createDeferred } from "@/test/helpers/deferred";
 import type { ContestExecutionContext } from "@/features/challenge-execution";
 import type { Challenge } from "@/entities/challenge";
@@ -68,6 +69,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 describe("contest workspace access and deadline lifecycle", () => {
@@ -205,6 +207,45 @@ describe("contest workspace access and deadline lifecycle", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Retry problem" }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Submit test contest" })).toBeEnabled(),
+    );
+  });
+
+  it("leaves Loading after a stalled GET times out and loads the problem through Retry", async () => {
+    // Given
+    vi.useFakeTimers();
+    const api = await vi.importActual<{
+      getChallengeByTaskId: typeof getChallengeByTaskId;
+    }>("@/entities/challenge/client");
+    vi.mocked(getChallengeByTaskId).mockImplementation(api.getChallengeByTaskId);
+    const fetchMock = vi
+      .fn()
+      .mockReturnValueOnce(createDeferred<Response>().promise)
+      .mockResolvedValueOnce(Response.json({ task: createChallengeFixture() }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ContestWorkspace id="tournament-id" taskId="task-1" />);
+    await act(async () => {});
+    expect(screen.getByText(/Loading contest problem/)).toBeInTheDocument();
+
+    // When
+    await act(async () => vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS));
+
+    // Then
+    expect(screen.queryByText(/Loading contest problem/)).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("The request timed out");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // When
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Retry problem" })),
+    );
+
+    // Then
+    expect(screen.getByRole("button", { name: "Submit test contest" })).toBeEnabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/api\/tasks\/id\/task-1\?tournamentId=tournament-id$/),
+      expect.objectContaining({ credentials: "include" }),
     );
   });
 
