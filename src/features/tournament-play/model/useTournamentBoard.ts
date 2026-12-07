@@ -8,7 +8,8 @@ export const TOURNAMENT_POLL_INTERVAL_MS = 5_000;
 
 export function useTournamentBoard(id: string) {
   const [board, setBoard] = useState<TournamentBoard | null>(null);
-  const [error, setError] = useState("");
+  const [readError, setReadError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
   const mutating = useRef(false);
@@ -20,6 +21,7 @@ export function useTournamentBoard(id: string) {
       if (!signal.aborted) {
         currentBoard.current = next;
         setBoard(next);
+        setReadError("");
       }
     },
     [id],
@@ -31,11 +33,14 @@ export function useTournamentBoard(id: string) {
       request.current?.abort();
       const controller = new AbortController();
       request.current = controller;
-      if (clearError) setError("");
+      if (clearError) {
+        setReadError("");
+        setActionError("");
+      }
       try {
         await readBoard(controller.signal);
       } catch (error) {
-        if (!controller.signal.aborted) setError(managementErrorMessage(error));
+        if (!controller.signal.aborted) setReadError(managementErrorMessage(error));
       } finally {
         if (request.current === controller) request.current = null;
       }
@@ -74,16 +79,17 @@ export function useTournamentBoard(id: string) {
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
-    setError("");
+    setReadError("");
+    setActionError("");
     try {
       await action(controller.signal);
     } catch (error) {
-      if (!controller.signal.aborted) setError(managementErrorMessage(error));
+      if (!controller.signal.aborted) setActionError(managementErrorMessage(error));
     }
     try {
       if (!controller.signal.aborted) await readBoard(controller.signal);
     } catch (error) {
-      if (!controller.signal.aborted) setError(managementErrorMessage(error));
+      if (!controller.signal.aborted) setReadError(managementErrorMessage(error));
     } finally {
       if (request.current === controller) {
         request.current = null;
@@ -93,5 +99,5 @@ export function useTournamentBoard(id: string) {
     }
   }
 
-  return { board, error, busy, refresh, act };
+  return { board, error: readError || actionError, busy, refresh, act };
 }

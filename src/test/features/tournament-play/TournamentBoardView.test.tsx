@@ -7,6 +7,7 @@ import {
 } from "@/entities/tournament";
 import { startMatch } from "@/entities/match/client";
 import { TournamentBoardView } from "@/features/tournament-play/TournamentBoardView";
+import { TOURNAMENT_POLL_INTERVAL_MS } from "@/features/tournament-play/model/useTournamentBoard";
 import { ManagementError } from "@/shared/api/management";
 import {
   createTournamentBoardFixture,
@@ -36,6 +37,41 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("tournament board schedules and server state", () => {
+  it("clears a failed initial GET after a successful completed poll and stops polling", async () => {
+    // Given
+    vi.useFakeTimers();
+    try {
+      const { completed } = createTournamentScenarios();
+      vi.mocked(getTournamentBoard)
+        .mockRejectedValueOnce(new Error("Board is unavailable"))
+        .mockResolvedValue(completed);
+      render(<TournamentBoardView id="tournament-id" />);
+      await act(async () => {});
+      expect(screen.getByRole("alert")).toHaveTextContent("Board is unavailable");
+      expect(
+        screen.queryByRole("heading", { name: completed.tournament.title }),
+      ).not.toBeInTheDocument();
+
+      // When
+      await act(async () => vi.advanceTimersByTimeAsync(TOURNAMENT_POLL_INTERVAL_MS));
+
+      // Then
+      expect(
+        screen.getByRole("heading", { name: completed.tournament.title }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Completed:")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+      // When
+      await act(async () => vi.advanceTimersByTimeAsync(TOURNAMENT_POLL_INTERVAL_MS * 3));
+
+      // Then
+      expect(getTournamentBoard).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows the upcoming schedule and leaves registration to the server despite a skewed browser clock", async () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2099-01-01T00:00:00Z"));
     vi.mocked(getTournamentBoard).mockResolvedValue(createTournamentScenarios().upcoming);
@@ -64,6 +100,7 @@ describe("tournament board schedules and server state", () => {
     );
     expect(screen.getByRole("button", { name: "Join tournament" })).toBeDisabled();
     expect(screen.getByText("Registration unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Registration is closed");
     fireEvent.click(screen.getByRole("button", { name: "Refresh results" }));
     await waitFor(() => expect(getTournamentBoard).toHaveBeenCalledTimes(3));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getTournamentBoard } from "@/entities/tournament";
+import { ManagementError } from "@/shared/api/management";
 import {
   useTournamentBoard,
   TOURNAMENT_POLL_INTERVAL_MS,
@@ -15,6 +16,37 @@ afterEach(() => {
 });
 
 describe("tournament board lifecycle", () => {
+  it("preserves a rejected Join error after successful reconciliation and polling", async () => {
+    // Given
+    vi.useFakeTimers();
+    const { upcoming, registrationClosed } = createTournamentScenarios();
+    vi.mocked(getTournamentBoard)
+      .mockResolvedValueOnce(upcoming)
+      .mockResolvedValue(registrationClosed);
+    const join = vi
+      .fn()
+      .mockRejectedValue(new ManagementError("Registration is closed", 409));
+    const { result } = renderHook(() => useTournamentBoard("tournament-id"));
+    await act(async () => {});
+
+    // When
+    await act(async () => result.current.act(join));
+
+    // Then
+    expect(result.current.board).toEqual(registrationClosed);
+    expect(result.current.error).toBe("Registration is closed");
+    expect(result.current.busy).toBe(false);
+    expect(getTournamentBoard).toHaveBeenCalledTimes(2);
+
+    // When
+    await act(async () => vi.advanceTimersByTimeAsync(TOURNAMENT_POLL_INTERVAL_MS));
+
+    // Then
+    expect(result.current.error).toBe("Registration is closed");
+    expect(getTournamentBoard).toHaveBeenCalledTimes(3);
+    expect(join).toHaveBeenCalledOnce();
+  });
+
   it("polls server transitions and stops once the tournament completes", async () => {
     vi.useFakeTimers();
     const { upcoming, completed } = createTournamentScenarios();
