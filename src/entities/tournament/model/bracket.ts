@@ -18,6 +18,7 @@ export type TournamentBracketSlot = {
 
 export type TournamentBracket = {
   championId: string | null;
+  schedulingOpen?: boolean;
   slots: TournamentBracketSlot[];
 };
 
@@ -64,6 +65,7 @@ export function isTournamentBracket(value: unknown): value is TournamentBracket 
   if (
     !isRecord(value) ||
     !isNullableString(value.championId) ||
+    (value.schedulingOpen !== undefined && typeof value.schedulingOpen !== "boolean") ||
     !Array.isArray(value.slots) ||
     value.slots.length > 15 ||
     !value.slots.every(isSlot)

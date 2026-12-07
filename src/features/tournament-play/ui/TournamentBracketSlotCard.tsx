@@ -11,12 +11,14 @@ export function TournamentBracketSlotCard({
   slot,
   slots,
   fixture,
+  schedulingOpen,
   actions,
   onSelectRound,
 }: {
   slot: TournamentBracketSlot;
   slots: TournamentBracketSlot[];
   fixture?: TournamentFixture;
+  schedulingOpen: boolean;
   actions: Omit<
     ComponentProps<typeof TournamentMatchActions>,
     "fixture" | "canSchedule" | "scheduleLabel"
@@ -102,6 +104,7 @@ export function TournamentBracketSlotCard({
           fixture={fixture}
           canSchedule={
             actions.canManage &&
+            schedulingOpen &&
             (slot.status === "ready" || slot.status === "replay_required")
           }
           scheduleLabel={

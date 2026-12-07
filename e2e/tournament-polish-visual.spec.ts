@@ -100,34 +100,37 @@ for (const theme of ["default", "light"] as const)
           const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
           return route.fulfill({ json: fixtures.boards[id] });
         });
-        await page.route("**/api/tasks/id/task-1", (route) =>
-          route.fulfill({ json: { task: fixtures.challenge } }),
+        await page.route(
+          (url) => url.pathname === "/api/tasks/id/task-1",
+          (route) => route.fulfill({ json: { task: fixtures.challenge } }),
         );
-        await page.route("**/api/tasks/id/task-2", (route) =>
-          route.fulfill({
-            json: {
-              task: {
-                ...fixtures.challenge,
-                taskId: "task-2",
-                slug: "signal-stabilizer",
-                title: "Signal Stabilizer",
-                submissionHistory: [
-                  {
-                    ...fixtures.submissions[0],
-                    id: "polish-pending",
-                    taskId: "task-2",
-                    status: "queued",
-                    verdict: undefined,
-                    passedTests: 0,
-                    totalTests: 0,
-                    score: 0,
-                    runTimeMs: undefined,
-                    peakMemoryKb: undefined,
-                  },
-                ],
+        await page.route(
+          (url) => url.pathname === "/api/tasks/id/task-2",
+          (route) =>
+            route.fulfill({
+              json: {
+                task: {
+                  ...fixtures.challenge,
+                  taskId: "task-2",
+                  slug: "signal-stabilizer",
+                  title: "Signal Stabilizer",
+                  submissionHistory: [
+                    {
+                      ...fixtures.submissions[0],
+                      id: "polish-pending",
+                      taskId: "task-2",
+                      status: "queued",
+                      verdict: undefined,
+                      passedTests: 0,
+                      totalTests: 0,
+                      score: 0,
+                      runTimeMs: undefined,
+                      peakMemoryKb: undefined,
+                    },
+                  ],
+                },
               },
-            },
-          }),
+            }),
         );
 
         // When

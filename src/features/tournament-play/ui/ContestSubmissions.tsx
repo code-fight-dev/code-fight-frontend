@@ -66,6 +66,7 @@ export function ContestSubmissions({
                 const challenge = await getChallengeByTaskId(
                   problem.taskId,
                   controller.signal,
+                  tournamentId,
                 );
                 return (challenge?.submissionHistory ?? [])
                   .filter((item) => item.tournamentId === tournamentId && !item.matchId)
@@ -119,8 +120,8 @@ export function ContestSubmissions({
         )}
       </div>
       <p className="mb-4 text-sm leading-6 text-(--app-text-muted)">
-        Only your solutions from this contest. Each problem exposes up to 100 recent
-        attempts across all activity; older contest attempts may be absent.
+        Only your solutions from this contest. Up to 100 recent submissions per problem in
+        this contest are loaded. Older submissions from this contest may be absent.
       </p>
       {error && (
         <div role="alert" className="tournament-notice mb-4 rounded-xl p-4">

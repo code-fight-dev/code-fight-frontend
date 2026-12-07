@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getChallengeByTaskId } from "@/entities/challenge/client";
 import type { Challenge } from "@/entities/challenge";
 import { ContestSubmissions } from "@/features/tournament-play/ui/ContestSubmissions";
@@ -8,6 +8,7 @@ import { createChallengeFixture } from "@/test/fixtures/challenge";
 import { createSubmissionSummaryFixture } from "@/test/features/challenge-execution/model/fixtures";
 import { createDeferred } from "@/test/helpers/deferred";
 import { ManagementError } from "@/shared/api/management";
+import { REQUEST_TIMEOUT_MS } from "@/shared/api/requestDeadline";
 
 const solutions = vi.hoisted(() => ({ render: vi.fn() }));
 vi.mock("@/entities/challenge/client", () => ({ getChallengeByTaskId: vi.fn() }));
@@ -25,14 +26,145 @@ function submission(id: string) {
     createdAt: "2026-12-05T17:01:00Z",
   });
 }
+async function mockRealTaskRequests() {
+  const api = await vi.importActual<{
+    getChallengeByTaskId: typeof getChallengeByTaskId;
+  }>("@/entities/challenge/client");
+  vi.mocked(getChallengeByTaskId).mockImplementation(api.getChallengeByTaskId);
+}
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getChallengeByTaskId).mockImplementation(async (taskId) =>
     createChallengeFixture({ taskId, submissionHistory: [submission(taskId)] }),
   );
 });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("own contest submission list", () => {
+  it.each(["fetch", "body"])(
+    "times out a stalled %s and retries scoped submissions",
+    async (stage) => {
+      // Given
+      vi.useFakeTimers();
+      await mockRealTaskRequests();
+      const late = createDeferred<Response>();
+      const body = createDeferred<unknown>();
+      const fetch = vi
+        .fn()
+        .mockReturnValueOnce(
+          stage === "fetch"
+            ? late.promise
+            : Promise.resolve({
+                ok: true,
+                status: 200,
+                json: () => body.promise,
+              }),
+        )
+        .mockImplementation(async () =>
+          Response.json({
+            task: createChallengeFixture({ submissionHistory: [submission("accepted")] }),
+          }),
+        );
+      vi.stubGlobal("fetch", fetch);
+      render(<ContestSubmissions tournamentId="cup" problems={problems.slice(0, 1)} />);
+
+      // When
+      fireEvent.click(screen.getByRole("button", { name: "Load my submissions" }));
+
+      // Then
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Loading your contest submissions",
+      );
+
+      // When
+      await act(async () => vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS));
+
+      // Then
+      expect(
+        screen.queryByText(/Loading your contest submissions/),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The request timed out. Please try again.",
+      );
+      expect(screen.getByRole("button", { name: "Retry submissions" })).toBeEnabled();
+      expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
+
+      // When
+      await act(async () =>
+        fireEvent.click(screen.getByRole("button", { name: "Retry submissions" })),
+      );
+      await act(async () => {
+        late.resolve(Response.json({ task: createChallengeFixture() }));
+        body.resolve({ task: createChallengeFixture() });
+      });
+
+      // Then
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Refresh submissions" })).toBeEnabled();
+      expect(screen.getByRole("listitem")).toHaveTextContent("accepted");
+      expect(fetch).toHaveBeenCalledTimes(2);
+      for (const [url] of fetch.mock.calls) {
+        expect(new URL(url).pathname).toBe("/api/tasks/id/task-1");
+        expect(new URL(url).searchParams.get("tournamentId")).toBe("cup");
+      }
+    },
+  );
+
+  it("cancels a shared request and its deadline on unmount", async () => {
+    // Given
+    vi.useFakeTimers();
+    await mockRealTaskRequests();
+    const fetch = vi.fn().mockReturnValue(createDeferred<Response>().promise);
+    vi.stubGlobal("fetch", fetch);
+    const { unmount } = render(
+      <ContestSubmissions tournamentId="cup" problems={problems.slice(0, 1)} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Load my submissions" }));
+    const signal = fetch.mock.calls[0][1].signal;
+
+    // When
+    unmount();
+    await act(async () => {});
+
+    // Then
+    expect(signal.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([401, 403])(
+    "clears submissions when the scoped HTTP request returns %s",
+    async (status) => {
+      // Given
+      await mockRealTaskRequests();
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({
+            task: createChallengeFixture({ submissionHistory: [submission("accepted")] }),
+          }),
+        )
+        .mockResolvedValueOnce(Response.json({ error: "Access lost" }, { status }));
+      vi.stubGlobal("fetch", fetch);
+      render(<ContestSubmissions tournamentId="cup" problems={problems.slice(0, 1)} />);
+      fireEvent.click(screen.getByRole("button", { name: "Load my submissions" }));
+      await screen.findByRole("listitem");
+
+      // When
+      fireEvent.click(screen.getByRole("button", { name: "Refresh submissions" }));
+
+      // Then
+      expect(await screen.findByRole("alert")).toHaveTextContent("no longer has access");
+      expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Retry submissions" }),
+      ).not.toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("loads at most four problems at once", async () => {
     // Given
     const many = Array.from({ length: 9 }, (_, i) => ({
@@ -111,7 +243,9 @@ describe("own contest submission list", () => {
     // Then
     expect(await screen.findAllByRole("listitem")).toHaveLength(20);
     expect(screen.getByText(/Showing 20 of 45 loaded submissions/)).toBeInTheDocument();
-    expect(screen.getByText(/older contest attempts may be absent/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Up to 100 recent submissions per problem in this contest/),
+    ).toBeInTheDocument();
 
     // When
     fireEvent.click(screen.getByRole("button", { name: "Show more loaded submissions" }));

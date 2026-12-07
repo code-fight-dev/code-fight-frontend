@@ -233,7 +233,7 @@ export function createSingleEliminationFixture(
         status: "unscheduled",
         readyDeadlineAt: null,
       })),
-    bracket: { championId: null, slots },
+    bracket: { championId: null, schedulingOpen: true, slots },
     ...overrides,
   });
 }

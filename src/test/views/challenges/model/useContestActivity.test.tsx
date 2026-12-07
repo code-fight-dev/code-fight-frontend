@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getChallengeByTaskId } from "@/entities/challenge/client";
 import { useContestActivity } from "@/views/challenges/model/useContestActivity";
 import { getContestProblemActivity } from "@/features/tournament-play/model/contestActivity";
@@ -8,6 +8,7 @@ import { createSubmissionSummaryFixture } from "@/test/features/challenge-execut
 import { ManagementError } from "@/shared/api/management";
 import { createDeferred } from "@/test/helpers/deferred";
 import type { Challenge } from "@/entities/challenge";
+import { REQUEST_TIMEOUT_MS } from "@/shared/api/requestDeadline";
 
 vi.mock("@/entities/challenge/client", () => ({ getChallengeByTaskId: vi.fn() }));
 const history = [
@@ -17,14 +18,125 @@ const history = [
     status: "finished",
   }),
 ];
+async function mockRealTaskRequests() {
+  const api = await vi.importActual<{
+    getChallengeByTaskId: typeof getChallengeByTaskId;
+  }>("@/entities/challenge/client");
+  vi.mocked(getChallengeByTaskId).mockImplementation(api.getChallengeByTaskId);
+}
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getChallengeByTaskId).mockImplementation(async (taskId) =>
     createChallengeFixture({ taskId, submissionHistory: history }),
   );
 });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("recent contest problem activity", () => {
+  it.each(["fetch", "body"])(
+    "times out a stalled %s and retries scoped activity",
+    async (stage) => {
+      // Given
+      vi.useFakeTimers();
+      await mockRealTaskRequests();
+      const late = createDeferred<Response>();
+      const body = createDeferred<unknown>();
+      const fetch = vi
+        .fn()
+        .mockReturnValueOnce(
+          stage === "fetch"
+            ? late.promise
+            : Promise.resolve({
+                ok: true,
+                status: 200,
+                json: () => body.promise,
+              }),
+        )
+        .mockImplementation(async () =>
+          Response.json({
+            task: createChallengeFixture({ submissionHistory: history }),
+          }),
+        );
+      vi.stubGlobal("fetch", fetch);
+      const { result } = renderHook(() => useContestActivity("cup", ["task-1"], "alice"));
+      expect(result.current.loading).toBe(true);
+
+      // When
+      await act(async () => vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS));
+
+      // Then
+      expect(result.current.loading).toBe(false);
+      expect(result.current.error).toBe("The request timed out. Please try again.");
+      expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
+
+      // When
+      await act(() => result.current.refresh());
+      await act(async () => {
+        late.resolve(Response.json({ task: createChallengeFixture() }));
+        body.resolve({ task: createChallengeFixture() });
+      });
+
+      // Then
+      expect(result.current.loading).toBe(false);
+      expect(result.current.error).toBe("");
+      expect(result.current.progress["task-1"].solved).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      for (const [url] of fetch.mock.calls) {
+        expect(new URL(url).pathname).toBe("/api/tasks/id/task-1");
+        expect(new URL(url).searchParams.get("tournamentId")).toBe("cup");
+      }
+    },
+  );
+
+  it("cancels the shared request and its deadline on unmount", async () => {
+    // Given
+    vi.useFakeTimers();
+    await mockRealTaskRequests();
+    const fetch = vi.fn().mockReturnValue(createDeferred<Response>().promise);
+    vi.stubGlobal("fetch", fetch);
+    const { unmount } = renderHook(() => useContestActivity("cup", ["task-1"], "alice"));
+    const signal = fetch.mock.calls[0][1].signal;
+
+    // When
+    unmount();
+    await act(async () => {});
+
+    // Then
+    expect(signal.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([401, 403])(
+    "clears activity when the scoped HTTP request returns %s",
+    async (status) => {
+      // Given
+      await mockRealTaskRequests();
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({ task: createChallengeFixture({ submissionHistory: history }) }),
+        )
+        .mockResolvedValueOnce(Response.json({ error: "Access lost" }, { status }));
+      vi.stubGlobal("fetch", fetch);
+      const { result } = renderHook(() => useContestActivity("cup", ["task-1"], "alice"));
+      await waitFor(() => expect(result.current.progress["task-1"]?.solved).toBe(true));
+
+      // When
+      await act(() => result.current.refresh());
+      act(() => result.current.observe("task-1", history));
+      await act(() => result.current.refresh());
+
+      // Then
+      expect(result.current.accessError).toBe(status);
+      expect(result.current.loading).toBe(false);
+      expect(result.current.progress).toEqual({});
+      expect(fetch).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("excludes accepted practice, duel and other-contest attempts", () => {
     // Given
     const accepted = createSubmissionSummaryFixture({ verdict: "accepted" });

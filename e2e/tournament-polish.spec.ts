@@ -177,7 +177,9 @@ test.describe("authenticated Compose polish regression", () => {
                 task: {
                   ...fixtures.challenge,
                   taskId: new URL(route.request().url()).pathname.split("/").at(-1)!,
-                  submissionHistory: route.request().url().endsWith("/task-1")
+                  submissionHistory: new URL(route.request().url()).pathname.endsWith(
+                    "/task-1",
+                  )
                     ? fixtures.submissions
                     : [],
                 },
@@ -235,7 +237,9 @@ test.describe("authenticated Compose polish regression", () => {
               task: {
                 ...fixtures.challenge,
                 taskId: new URL(route.request().url()).pathname.split("/").at(-1)!,
-                submissionHistory: route.request().url().endsWith("/task-1")
+                submissionHistory: new URL(route.request().url()).pathname.endsWith(
+                  "/task-1",
+                )
                   ? fixtures.submissions
                   : [],
               },
@@ -364,7 +368,7 @@ test.describe("authenticated Compose polish regression", () => {
           task: {
             ...fixtures.challenge,
             taskId: new URL(route.request().url()).pathname.split("/").at(-1)!,
-            submissionHistory: route.request().url().endsWith("/task-1")
+            submissionHistory: new URL(route.request().url()).pathname.endsWith("/task-1")
               ? fixtures.submissions
               : [],
           },
