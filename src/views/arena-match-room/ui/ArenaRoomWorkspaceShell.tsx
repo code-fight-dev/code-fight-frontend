@@ -11,6 +11,7 @@ import { Select, type SelectOption } from "@/shared/ui/Select";
 import { ArenaCodeEditorPanel } from "./ArenaCodeEditorPanel";
 import { ArenaRoomConsolePanel } from "./ArenaRoomConsolePanel";
 import { ArenaRoomTestcasePanel } from "./ArenaRoomTestcasePanel";
+import type { EditorChange } from "@/features/match-replay/model/capture/recorder";
 
 type ArenaRoomWorkspaceTab = "testcases" | "console";
 
@@ -23,9 +24,10 @@ type Props = {
   activeWorkspaceTab: ArenaRoomWorkspaceTab;
   ownSubmission: TaskSubmission | null;
   isSubmitting: boolean;
+  isReplayInitializing?: boolean;
   setActiveWorkspaceTab: (tab: ArenaRoomWorkspaceTab) => void;
   setSelectedLanguage: (language: ChallengeLanguage) => void;
-  setCurrentCode: (value: string) => void;
+  setCurrentCode: (value: string, changes?: readonly EditorChange[]) => void;
   submitSolution: () => Promise<void>;
 };
 
@@ -38,6 +40,7 @@ export function ArenaRoomWorkspaceShell({
   activeWorkspaceTab,
   ownSubmission,
   isSubmitting,
+  isReplayInitializing,
   setActiveWorkspaceTab,
   setSelectedLanguage,
   setCurrentCode,
@@ -65,6 +68,7 @@ export function ArenaRoomWorkspaceShell({
           </span>
           <Select
             aria-label="Match language"
+            disabled={isReplayInitializing}
             value={selectedLanguage}
             options={languageOptions}
             onValueChange={setSelectedLanguage}
@@ -76,7 +80,7 @@ export function ArenaRoomWorkspaceShell({
 
         <button
           type="button"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isReplayInitializing}
           onClick={() => void submitSolution()}
           className={cn(
             "challenge-focus-ring arena-room-submit inline-flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-semibold disabled:pointer-events-none disabled:opacity-65",
@@ -96,6 +100,7 @@ export function ArenaRoomWorkspaceShell({
         value={currentCode}
         fileName={`solution.${selectedLanguageMeta.extension}`}
         onChange={setCurrentCode}
+        readOnly={isReplayInitializing}
       />
 
       {activeWorkspaceTab === "testcases" ? (

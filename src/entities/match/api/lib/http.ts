@@ -1,3 +1,5 @@
+import { ManagementError } from "@/shared/api/management";
+
 type Parser<T> = (value: unknown) => T | null;
 
 type RequestParsedParams<T> = {
@@ -46,7 +48,12 @@ export async function requestParsed<T>({
   const body = await parseResponseBody(response);
 
   if (!response.ok) {
-    throw new Error(readErrorMessage(body, fallbackMessage));
+    throw new ManagementError(
+      readErrorMessage(body, fallbackMessage),
+      response.status,
+      undefined,
+      response.headers.get("X-Request-ID") ?? undefined,
+    );
   }
 
   const parsed = parser(body);
@@ -70,7 +77,12 @@ export async function requestNoContent({
 
   const body = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(readErrorMessage(body, fallbackMessage));
+    throw new ManagementError(
+      readErrorMessage(body, fallbackMessage),
+      response.status,
+      undefined,
+      response.headers.get("X-Request-ID") ?? undefined,
+    );
   }
 
   throw new Error(

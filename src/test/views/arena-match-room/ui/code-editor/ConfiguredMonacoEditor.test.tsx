@@ -47,7 +47,12 @@ function getLastDynamicEditorProps() {
     theme: string;
     value: string;
     beforeMount?: (monacoInstance: unknown) => void;
-    onChange?: (value?: string) => void;
+    onChange?: (
+      value: string | undefined,
+      event: {
+        changes: Array<{ rangeOffset: number; rangeLength: number; text: string }>;
+      },
+    ) => void;
     options: Record<string, unknown>;
   };
 }
@@ -86,11 +91,12 @@ describe("views/arena-match-room/ui/code-editor/ConfiguredMonacoEditor", () => {
     editorProps.beforeMount?.({ editor: {} });
     expect(monacoEditorMocks.defineCodeFightMonacoThemes).toHaveBeenCalledTimes(1);
 
-    editorProps.onChange?.("next code");
-    editorProps.onChange?.(undefined);
+    const changes = [{ rangeOffset: 0, rangeLength: 12, text: "next code" }];
+    editorProps.onChange?.("next code", { changes });
+    editorProps.onChange?.(undefined, { changes: [] });
 
-    expect(onChange).toHaveBeenNthCalledWith(1, "next code");
-    expect(onChange).toHaveBeenNthCalledWith(2, "");
+    expect(onChange).toHaveBeenNthCalledWith(1, "next code", changes);
+    expect(onChange).toHaveBeenNthCalledWith(2, "", []);
     expect(monacoEditorMocks.setTheme).toHaveBeenCalledWith("codefight-dark");
   });
 

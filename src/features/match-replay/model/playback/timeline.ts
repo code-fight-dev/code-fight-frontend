@@ -16,7 +16,7 @@ function compareByTimeline(a: TimelinePoint, b: TimelinePoint) {
 }
 
 export function filterPlayerSnapshots(
-  replay: MatchReplay,
+  replay: Pick<MatchReplay, "timeline">,
   playerId: string,
 ): ReplaySnapshotPoint[] {
   return replay.timeline.snapshots
@@ -31,7 +31,7 @@ export function filterPlayerSnapshots(
 }
 
 export function filterPlayerEvents(
-  replay: MatchReplay,
+  replay: Pick<MatchReplay, "timeline">,
   playerId: string,
 ): ReplayParsedTimelineEvent[] {
   const items = replay.timeline.events

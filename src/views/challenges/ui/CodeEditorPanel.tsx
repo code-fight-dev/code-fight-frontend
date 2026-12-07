@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { loader, useMonaco } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import { useEffect, useMemo, useState } from "react";
+import type { EditorChange } from "@/features/match-replay/model/capture/recorder";
 import { buildMonacoEditorOptions } from "@/features/preferences/model/editor";
 import {
   defineCodeFightMonacoThemes,
@@ -27,10 +28,17 @@ type Props = {
   language: string;
   value: string;
   fileName: string;
-  onChange: (value: string) => void;
+  onChange: (value: string, changes?: readonly EditorChange[]) => void;
+  readOnly?: boolean;
 };
 
-export function CodeEditorPanel({ language, value, fileName, onChange }: Props) {
+export function CodeEditorPanel({
+  language,
+  value,
+  fileName,
+  onChange,
+  readOnly,
+}: Props) {
   const monacoInstance = useMonaco();
   const { preferences } = usePreferences();
   const [appTheme, setAppTheme] = useState<"dark" | "light">(() => getCurrentAppTheme());
@@ -91,8 +99,18 @@ export function CodeEditorPanel({ language, value, fileName, onChange }: Props) 
           theme={editorTheme}
           value={value}
           beforeMount={defineCodeFightMonacoThemes}
-          onChange={(nextValue) => onChange(nextValue ?? "")}
-          options={editorOptions}
+          onChange={(nextValue, event) =>
+            onChange(
+              nextValue ?? "",
+              event.isUndoing || event.isRedoing
+                ? event.changes.map((change) => ({
+                    ...change,
+                    operation: event.isUndoing ? ("undo" as const) : ("redo" as const),
+                  }))
+                : event.changes,
+            )
+          }
+          options={{ ...editorOptions, ...(readOnly === undefined ? {} : { readOnly }) }}
         />
       </div>
     </div>
