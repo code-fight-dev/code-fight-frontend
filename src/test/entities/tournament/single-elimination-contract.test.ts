@@ -67,6 +67,39 @@ describe("single-elimination API contract", () => {
     // Then
     expect(result.bracket?.slots).toEqual([]);
   });
+  it.each([true, false, undefined])(
+    "preserves schedulingOpen=%s and accepts legacy boards without it",
+    async (schedulingOpen) => {
+      // Given
+      const board = createSingleEliminationFixture();
+      if (schedulingOpen === undefined) delete board.bracket!.schedulingOpen;
+      else board.bracket!.schedulingOpen = schedulingOpen;
+      respond(board);
+
+      // When
+      const result = await getTournamentBoard("id");
+
+      // Then
+      expect(result.bracket?.schedulingOpen).toBe(schedulingOpen);
+      expect(result.bracket?.slots).toEqual(board.bracket!.slots);
+    },
+  );
+
+  it.each(["true", 1, null])(
+    "rejects malformed scheduling availability: %s",
+    async (schedulingOpen) => {
+      // Given
+      const board = createSingleEliminationFixture();
+      Object.assign(board.bracket!, { schedulingOpen });
+      respond(board);
+
+      // When
+      const request = getTournamentBoard("id");
+
+      // Then
+      await expect(request).rejects.toThrow("Invalid tournament results");
+    },
+  );
   it.each([
     { round: 0 },
     { round: 5 },

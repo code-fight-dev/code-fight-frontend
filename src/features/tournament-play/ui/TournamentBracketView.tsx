@@ -113,6 +113,7 @@ function BracketRounds({
                       slots={bracket.slots}
                       onSelectRound={setSelectedRound}
                       fixture={fixtures.find((fixture) => fixture.id === slot.fixtureId)}
+                      schedulingOpen={bracket.schedulingOpen === true}
                       actions={{
                         status,
                         canManage,

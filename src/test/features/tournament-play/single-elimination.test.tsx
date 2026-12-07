@@ -176,6 +176,97 @@ describe("single-elimination board", () => {
     );
     expect(getTournamentBoard).toHaveBeenCalledTimes(2);
   });
+  it.each([
+    ["ready", "Activate match"],
+    ["replay_required", "Schedule replay"],
+  ])(
+    "hides %s scheduling after a board poll closes the server window",
+    async (slotStatus, label) => {
+      // Given
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2000-01-01T00:00:00Z"));
+      Object.assign(session.viewer, { id: "owner-id", role: "organizer" });
+      const board = createSingleEliminationFixture(2);
+      board.bracket!.slots[0].status = slotStatus;
+      if (slotStatus === "replay_required") {
+        board.bracket!.slots[0].matchId = "previous-match";
+        board.fixtures[0].matchId = "previous-match";
+        board.fixtures[0].status = "cancelled";
+      }
+      show(board);
+      await act(async () => {});
+      expect(screen.getByRole("button", { name: label })).toBeEnabled();
+      const settled = {
+        ...board,
+        bracket: { ...board.bracket!, schedulingOpen: false },
+      };
+
+      // When
+      vi.mocked(getTournamentBoard).mockResolvedValue(settled);
+      await act(async () => vi.advanceTimersByTimeAsync(5000));
+
+      // Then
+      expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("region", { name: "Tournament bracket" }),
+      ).toBeInTheDocument();
+      expect(settled.tournament.status).toBe("running");
+      expect(settled.bracket.slots[0].status).toBe(slotStatus);
+      expect(scheduleTournamentMatch).not.toHaveBeenCalled();
+
+      // When
+      await act(async () => vi.advanceTimersByTimeAsync(5000));
+
+      // Then
+      expect(getTournamentBoard).toHaveBeenCalledTimes(3);
+    },
+  );
+
+  it.each(["ready", "replay_required"])(
+    "keeps a legacy bracket with a %s slot viewable without schedulingOpen",
+    async (slotStatus) => {
+      // Given
+      Object.assign(session.viewer, { id: "owner-id", role: "organizer" });
+      const board = createSingleEliminationFixture(2);
+      delete board.bracket!.schedulingOpen;
+      board.bracket!.slots[0].status = slotStatus;
+
+      // When
+      show(board);
+
+      // Then
+      expect(
+        await screen.findByRole("region", { name: "Tournament bracket" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Activate match" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Schedule replay" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(["pending", "running"])(
+    "keeps %s match entry available after scheduling closes",
+    async (status) => {
+      // Given
+      session.viewer.id = "player-1";
+      const board = activeBoard(status);
+      board.bracket!.schedulingOpen = false;
+
+      // When
+      show(board);
+
+      // Then
+      expect(await screen.findByRole("link", { name: "Open match" })).toHaveAttribute(
+        "href",
+        "/arena/match/match-live",
+      );
+      if (status === "pending")
+        expect(screen.getByRole("button", { name: "Confirm readiness" })).toBeEnabled();
+    },
+  );
   it.each(["finished", "cancelled"])(
     "schedules a replay after a %s match and permits retry after 409",
     async (status) => {

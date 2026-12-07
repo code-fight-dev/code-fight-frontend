@@ -94,7 +94,11 @@ export function useContestActivity(
         await Promise.all(
           tasks.slice(offset, offset + CONTEST_TASK_BATCH_SIZE).map(async (taskId) => {
             try {
-              const task = await getChallengeByTaskId(taskId, controller.signal);
+              const task = await getChallengeByTaskId(
+                taskId,
+                controller.signal,
+                tournamentId,
+              );
               if (task?.taskId === taskId)
                 progress[taskId] = getContestProblemActivity(
                   task.submissionHistory,
