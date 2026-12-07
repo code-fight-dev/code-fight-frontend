@@ -46,6 +46,7 @@ export function acquireReplayOwnership(name: string, handlers: Handlers) {
         transfer ? { signal: controller.signal } : { ifAvailable: true },
         async (lock) => {
           requesting = false;
+          if (lock) owned = true;
           if (disposed || hidden) return;
           if (!lock) {
             handlers.waiting();
@@ -64,7 +65,6 @@ export function acquireReplayOwnership(name: string, handlers: Handlers) {
           const held = new Promise<void>((resolve) => {
             release = resolve;
           });
-          owned = true;
           stop = handlers.acquired();
           await held;
         },
