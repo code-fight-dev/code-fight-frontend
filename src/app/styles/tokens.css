@@ -1,6 +1,9 @@
 :root {
   color-scheme: dark;
   --app-text-strong: #f4f7fb;
+  --app-tournament-gold: #ddb45d;
+  --app-result-positive: #34d399;
+  --app-result-negative: #fb7185;
   --app-text-muted: rgba(226, 232, 240, 0.62);
   --app-text-soft: rgba(226, 232, 240, 0.5);
   --app-text-faint: rgba(226, 232, 240, 0.34);
@@ -181,6 +184,9 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --app-text-strong: #111827;
+  --app-tournament-gold: #805613;
+  --app-result-positive: #047857;
+  --app-result-negative: #be123c;
   --app-text-muted: rgba(30, 41, 59, 0.78);
   --app-text-soft: rgba(51, 65, 85, 0.68);
   --app-text-faint: rgba(71, 85, 105, 0.58);

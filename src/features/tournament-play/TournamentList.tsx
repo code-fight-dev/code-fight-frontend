@@ -1,64 +1,63 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import {
-  listPublishedTournaments,
-  getTournamentStatusLabel,
-  type PublishedTournament,
-} from "@/entities/tournament";
 import { canOrganizeTournaments, useViewerSession } from "@/entities/viewer";
-import { managementErrorMessage } from "@/shared/api/management";
-import { TournamentSchedule } from "@/entities/tournament/ui/TournamentSchedule";
+import { Button } from "@/shared/ui/Button";
+import { usePublishedTournaments } from "./model/usePublishedTournaments";
+import { useTournamentHistory } from "./model/useTournamentHistory";
+import { TournamentHub } from "./ui/TournamentHub";
+import type { PublishedTournament } from "@/entities/tournament";
+
+function PersonalTournamentHub({ items }: { items: PublishedTournament[] }) {
+  const history = useTournamentHistory();
+  return <TournamentHub items={items} history={history} />;
+}
 
 export function TournamentList() {
   const { viewer } = useViewerSession();
-  const [items, setItems] = useState<PublishedTournament[] | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    listPublishedTournaments(controller.signal)
-      .then((next) => {
-        if (!controller.signal.aborted) setItems(next);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setError(managementErrorMessage(error));
-      });
-    return () => controller.abort();
-  }, []);
-
+  const { items, loading, error, refresh } = usePublishedTournaments();
   return (
-    <>
-      {viewer && canOrganizeTournaments(viewer.role) && (
-        <Link href="/organizer/tournaments" className="mb-6 inline-block underline">
-          Manage drafts
-        </Link>
+    <div className="grid min-w-0 gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-sm leading-6 text-(--app-text-muted)">
+          Find your next competition, pick up a contest in progress, and revisit your
+          results.
+        </p>
+        {viewer && canOrganizeTournaments(viewer.role) && (
+          <Button href="/organizer/tournaments" variant="secondary">
+            Manage drafts
+          </Button>
+        )}
+      </div>
+      {error && (
+        <div role="alert" className="tournament-notice rounded-xl p-4">
+          <p>{error}</p>
+          <Button
+            variant="secondary"
+            disabled={loading}
+            className="mt-3"
+            onClick={() => void refresh()}
+          >
+            Retry tournaments
+          </Button>
+        </div>
       )}
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : items === null ? (
-        <p role="status">Loading tournaments…</p>
+      {items === null ? (
+        !error && <p role="status">Loading tournaments…</p>
       ) : items.length === 0 ? (
-        <p>No tournaments have been published.</p>
+        <>
+          <div className="tournament-card rounded-xl p-6">
+            <h2 className="text-lg font-semibold">No tournaments have been published.</h2>
+            <p className="mt-2 text-sm text-(--app-text-muted)">
+              New competitions will appear here when an organizer opens registration.
+            </p>
+          </div>
+          {viewer && <PersonalTournamentHub key={viewer.id} items={items} />}
+        </>
+      ) : viewer ? (
+        <PersonalTournamentHub key={viewer.id} items={items} />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {items.map((item) => (
-            <li key={item.id} className="app-surface rounded-2xl p-5">
-              <Link
-                href={"/tournaments/" + item.id}
-                className="text-xl font-semibold underline"
-              >
-                {item.title}
-              </Link>
-              <p className="mt-2 text-sm capitalize">
-                {getTournamentStatusLabel(item.status, item.startsAt !== null)}
-              </p>
-              <TournamentSchedule schedule={item} />
-            </li>
-          ))}
-        </ul>
+        <TournamentHub items={items} />
       )}
-    </>
+    </div>
   );
 }

@@ -1,8 +1,7 @@
-import Link from "next/link";
 import type { TournamentFixture, TournamentStatus } from "@/entities/tournament";
 import { getFixtureStatusLabel } from "@/entities/tournament";
-import { Button } from "@/shared/ui/Button";
 import { LocalTimestamp } from "@/shared/ui/LocalTimestamp";
+import { TournamentMatchActions } from "./TournamentMatchActions";
 
 type Props = {
   fixtures: TournamentFixture[];
@@ -27,24 +26,19 @@ export function TournamentFixtures({
 }: Props) {
   if (!fixtures.length) return null;
   return (
-    <section>
+    <section id="matches" className="tournament-section min-w-0">
       <h2 className="mb-4 text-xl font-semibold">Matches</h2>
       <ul className="grid gap-3">
         {fixtures.map((fixture) => {
           const participant =
             username === fixture.player1 || username === fixture.player2;
-          const active =
-            status === "running" &&
-            (fixture.status === "pending" || fixture.status === "running");
-          const confirmed =
-            fixture.matchId !== null && confirmedMatches.includes(fixture.matchId);
           return (
             <li
               key={fixture.id}
-              className="app-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4"
+              className="tournament-card flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl p-4"
             >
-              <div>
-                <p>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold wrap-anywhere">
                   {fixture.player1} vs {fixture.player2}
                 </p>
                 <p className="mt-1 text-sm">{getFixtureStatusLabel(fixture.status)}</p>
@@ -54,31 +48,19 @@ export function TournamentFixtures({
                   </p>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {participant && active && fixture.matchId && (
-                  <>
-                    {fixture.status === "pending" && (
-                      <Button
-                        disabled={busy || confirmed}
-                        onClick={() => onReady(fixture.matchId!)}
-                      >
-                        {confirmed ? "Readiness confirmed" : "Confirm readiness"}
-                      </Button>
-                    )}
-                    <Link href={`/arena/match/${fixture.matchId}`} className="underline">
-                      Open match
-                    </Link>
-                  </>
-                )}
-                {canManage &&
-                  status === "running" &&
-                  (fixture.status === "unscheduled" ||
-                    fixture.status === "cancelled") && (
-                    <Button disabled={busy} onClick={() => onSchedule(fixture.id)}>
-                      Activate match
-                    </Button>
-                  )}
-              </div>
+              <TournamentMatchActions
+                fixture={fixture}
+                status={status}
+                participant={participant}
+                canSchedule={
+                  canManage &&
+                  (fixture.status === "unscheduled" || fixture.status === "cancelled")
+                }
+                busy={busy}
+                confirmedMatches={confirmedMatches}
+                onSchedule={onSchedule}
+                onReady={onReady}
+              />
             </li>
           );
         })}

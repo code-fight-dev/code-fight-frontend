@@ -16,10 +16,11 @@ async function parseProfileResponse(response: Response, fallbackMessage: string)
   return body.profile;
 }
 
-export async function getViewerProfile(username: string) {
+export async function getViewerProfile(username: string, signal?: AbortSignal) {
   const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(username)}`, {
     method: "GET",
     cache: "no-store",
+    ...(signal ? { signal } : {}),
   });
 
   if (response.status === 404) {

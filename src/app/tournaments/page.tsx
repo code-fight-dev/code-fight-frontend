@@ -1,14 +1,12 @@
 import { TournamentList } from "@/features/tournament-play/TournamentList";
-import { TournamentHistory } from "@/features/tournament-play/TournamentHistory";
 import { Container } from "@/shared/ui/Container";
 
 export default function TournamentsPage() {
   return (
-    <section className="py-16">
+    <section className="py-10 sm:py-12">
       <Container>
-        <h1 className="mb-8 text-3xl font-semibold">Tournaments</h1>
+        <h1 className="mb-3 text-3xl font-semibold sm:text-4xl">Tournaments</h1>
         <TournamentList />
-        <TournamentHistory />
       </Container>
     </section>
   );
