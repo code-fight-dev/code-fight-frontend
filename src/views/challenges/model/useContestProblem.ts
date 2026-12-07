@@ -62,7 +62,11 @@ export function useContestProblem(
         await verifySession();
       }
       if (controller.signal.aborted) return;
-      const next = await getChallengeByTaskId(taskId, controller.signal);
+      const next = await getChallengeByTaskId(
+        taskId,
+        controller.signal,
+        viewerId ? tournamentId : undefined,
+      );
       if (controller.signal.aborted) return;
       if (!next || next.taskId !== taskId)
         throw new Error("This contest problem is unavailable.");

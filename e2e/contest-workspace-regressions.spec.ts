@@ -53,6 +53,10 @@ async function mockContest(page: Page, user: { id: string; username: string }) {
   await page.route("**/api/tournaments/tournament-id", (route) =>
     route.fulfill({ json: board }),
   );
+  await page.route(
+    (url) => url.pathname === `/api/tasks/id/${task.taskId}`,
+    (route) => route.fulfill({ json: { task } }),
+  );
   return {
     task,
     board,
@@ -131,27 +135,30 @@ for (const loss of ["logout", "forbidden"] as const) {
     let forbidden = false;
     let anonymous = false;
     let taskRequests = 0;
-    await page.route(`**/api/tasks/id/${task.taskId}`, (route) => {
-      taskRequests++;
-      if (unavailable) return route.abort("failed");
-      if (forbidden)
-        return route.fulfill({ status: 403, json: { error: "Access revoked" } });
-      return route.fulfill({
-        json: {
-          task: {
-            ...task,
-            submissionHistory: anonymous
-              ? []
-              : [
-                  createSubmissionSummaryFixture({
-                    id: "private-history",
-                    tournamentId: "tournament-id",
-                  }),
-                ],
+    await page.route(
+      (url) => url.pathname === `/api/tasks/id/${task.taskId}`,
+      (route) => {
+        taskRequests++;
+        if (unavailable) return route.abort("failed");
+        if (forbidden)
+          return route.fulfill({ status: 403, json: { error: "Access revoked" } });
+        return route.fulfill({
+          json: {
+            task: {
+              ...task,
+              submissionHistory: anonymous
+                ? []
+                : [
+                    createSubmissionSummaryFixture({
+                      id: "private-history",
+                      tournamentId: "tournament-id",
+                    }),
+                  ],
+            },
           },
-        },
-      });
-    });
+        });
+      },
+    );
     expect((await page.goto(path))?.status()).toBe(200);
     await page.getByRole("button", { name: "Submissions", exact: true }).click();
     const history = page.locator("article").filter({ hasText: /Verdict:\s*Accepted/ });
