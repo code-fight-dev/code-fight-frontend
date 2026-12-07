@@ -1,6 +1,15 @@
 import { isRecord, managementRequest } from "@/shared/api/management";
 
 export type TournamentStatus = "published" | "running" | "completed";
+export type TournamentFormat = "round_robin" | "shared_problem_set";
+
+export type ContestProblem = {
+  taskId: string;
+  slug: string;
+  title: string;
+  difficulty: string;
+  position: number;
+};
 
 export type TournamentSchedule = {
   registrationClosesAt: string | null;
@@ -18,6 +27,7 @@ export type PublishedTournament = TournamentSchedule & {
   title: string;
   description: string;
   status: TournamentStatus;
+  format?: string;
   ownerId: string;
   configVersion: number;
   completedAt: string | null;
@@ -36,6 +46,9 @@ export type TournamentStanding = ContestRatingResult & {
   draws: number;
   points: number;
   rank?: number | null;
+  solved?: number | null;
+  penaltySeconds?: number | null;
+  judgedSubmissions?: number | null;
 };
 
 export type TournamentFixture = {
@@ -51,6 +64,7 @@ export type TournamentBoard = {
   tournament: PublishedTournament;
   standings: TournamentStanding[];
   fixtures: TournamentFixture[];
+  problems?: ContestProblem[];
 };
 
 export type TournamentParticipation = TournamentSchedule &
@@ -59,6 +73,7 @@ export type TournamentParticipation = TournamentSchedule &
     slug: string;
     title: string;
     status: TournamentStatus;
+    format?: string;
     joinedAt?: string | null;
     completedAt?: string | null;
     played: number;
@@ -66,6 +81,8 @@ export type TournamentParticipation = TournamentSchedule &
     draws: number;
     points: number;
     rank?: number | null;
+    solved?: number | null;
+    penaltySeconds?: number | null;
   };
 
 export type TournamentHistoryPage = {
@@ -101,6 +118,7 @@ function isTournament(value: unknown): value is PublishedTournament {
     typeof value.ownerId === "string" &&
     typeof value.configVersion === "number" &&
     isStatus(value.status) &&
+    (value.format === undefined || typeof value.format === "string") &&
     isSchedule(value) &&
     (value.completedAt === null || isTimestamp(value.completedAt))
   );
@@ -125,6 +143,9 @@ function isContestResult(value: Record<string, unknown>) {
       (rating) =>
         rating == null || (typeof rating === "number" && Number.isSafeInteger(rating)),
     ) &&
+    [value.solved, value.penaltySeconds, value.judgedSubmissions].every(
+      (count) => count == null || isCount(count),
+    ) &&
     (value.rank == null ||
       (typeof value.rank === "number" &&
         Number.isSafeInteger(value.rank) &&
@@ -144,6 +165,21 @@ function isFixture(value: unknown): value is TournamentFixture {
   );
 }
 
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isProblem(value: unknown): value is ContestProblem {
+  return (
+    isRecord(value) &&
+    [value.taskId, value.slug, value.title, value.difficulty].every(
+      (field) => typeof field === "string",
+    ) &&
+    isCount(value.position) &&
+    value.position > 0
+  );
+}
+
 function isParticipation(value: unknown): value is TournamentParticipation {
   return (
     isRecord(value) &&
@@ -151,6 +187,7 @@ function isParticipation(value: unknown): value is TournamentParticipation {
     typeof value.slug === "string" &&
     typeof value.title === "string" &&
     isStatus(value.status) &&
+    (value.format === undefined || typeof value.format === "string") &&
     isSchedule(value) &&
     isContestResult(value) &&
     (value.joinedAt == null || isTimestamp(value.joinedAt)) &&
@@ -199,7 +236,18 @@ export async function getTournamentBoard(
     !Array.isArray(body.standings) ||
     !body.standings.every(isStanding) ||
     !Array.isArray(body.fixtures) ||
-    !body.fixtures.every(isFixture)
+    !body.fixtures.every(isFixture) ||
+    (body.problems !== undefined &&
+      (!Array.isArray(body.problems) || !body.problems.every(isProblem))) ||
+    (body.tournament.format === "shared_problem_set" &&
+      (!Array.isArray(body.problems) ||
+        !body.standings.every(
+          (entry) =>
+            entry.rank != null &&
+            isCount(entry.solved) &&
+            isCount(entry.penaltySeconds) &&
+            isCount(entry.judgedSubmissions),
+        )))
   ) {
     throw new Error("Invalid tournament results");
   }
@@ -207,6 +255,9 @@ export async function getTournamentBoard(
     tournament: body.tournament,
     standings: body.standings,
     fixtures: body.fixtures,
+    ...(body.problems !== undefined
+      ? { problems: body.problems as ContestProblem[] }
+      : {}),
   };
 }
 
@@ -241,4 +292,22 @@ export function scheduleTournamentMatch(id: string, fixtureId: string) {
       encodeURIComponent(fixtureId),
     { method: "POST" },
   );
+}
+
+export function publishSharedProblemSet(
+  id: string,
+  expectedConfigVersion: number,
+  taskSlugs: string[],
+  schedule: ScheduledTournamentInput,
+) {
+  return managementRequest(`/organizer/tournaments/${encodeURIComponent(id)}/status`, {
+    method: "POST",
+    body: {
+      status: "published",
+      format: "shared_problem_set",
+      expectedConfigVersion,
+      taskSlugs,
+      ...schedule,
+    },
+  });
 }

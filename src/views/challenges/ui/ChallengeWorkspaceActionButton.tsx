@@ -4,12 +4,18 @@ import type { ChallengeWorkspaceAction } from "../model/workspace";
 import { getWorkspaceActionLabel } from "../model/workspace";
 
 type Props = {
+  label?: string;
   action: ChallengeWorkspaceAction;
   disabled: boolean;
   onClick: () => void;
 };
 
-export function ChallengeWorkspaceActionButton({ action, disabled, onClick }: Props) {
+export function ChallengeWorkspaceActionButton({
+  action,
+  disabled,
+  onClick,
+  label,
+}: Props) {
   const Icon = action === "run" ? Play : Send;
 
   return (
@@ -25,7 +31,7 @@ export function ChallengeWorkspaceActionButton({ action, disabled, onClick }: Pr
       )}
     >
       <Icon aria-hidden className="h-4 w-4" />
-      {getWorkspaceActionLabel(action)}
+      {label ?? getWorkspaceActionLabel(action)}
     </button>
   );
 }
