@@ -34,6 +34,9 @@ describe("views/viewer-profile/ui/RankProgression", () => {
       />,
     );
 
+    expect(
+      screen.getByRole("heading", { name: "Duel rank progression" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("1,500 Elo")).toBeInTheDocument();
     expect(screen.getByText("250 Elo to B")).toBeInTheDocument();
     expect(screen.getByText("To B-tier")).toBeInTheDocument();
