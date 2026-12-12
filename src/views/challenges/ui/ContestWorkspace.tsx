@@ -78,7 +78,17 @@ function ContestProblemEditor({
     <>
       <Container className="mt-4">
         {closed ? (
-          <p role="status">Submissions are closed. The contest results are final.</p>
+          <div className="space-y-2">
+            <p role="status">Submissions are closed. The contest results are final.</p>
+            {registered && (
+              <Link
+                className="tournament-focus inline-block rounded-md text-sm text-(--app-accent-text)"
+                href={`/tournaments/${encodeURIComponent(id)}/problems/${encodeURIComponent(taskId)}/replay`}
+              >
+                View your replay
+              </Link>
+            )}
+          </div>
         ) : !registered ? (
           <p>Register for this contest to submit solutions.</p>
         ) : (
@@ -105,6 +115,15 @@ function ContestProblemEditor({
           contest={{
             tournamentId: id,
             canSubmit: registered && tournament.status === "running" && !closed,
+            ...(viewerId && registered
+              ? {
+                  replay: {
+                    viewerId,
+                    enabled: tournament.status === "running" && !closed,
+                    recover: closed,
+                  },
+                }
+              : {}),
             onSubmissionError,
             onSubmissionSettled: onRefresh,
           }}

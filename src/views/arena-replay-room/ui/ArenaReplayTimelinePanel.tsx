@@ -17,7 +17,7 @@ type Props = {
   onChangePlaybackSpeed: (value: number) => void;
 };
 
-const SPEED_PRESETS = [0.75, 1, 1.5, 2, 3] as const;
+const SPEED_PRESETS = [1, 2, 4, 8] as const;
 type ReplaySpeedPreset = (typeof SPEED_PRESETS)[number];
 type ReplaySpeedValue = `${ReplaySpeedPreset}`;
 
@@ -25,7 +25,7 @@ const DEFAULT_REPLAY_SPEED: ReplaySpeedPreset = 1;
 
 const SPEED_OPTIONS: SelectOption<ReplaySpeedValue>[] = SPEED_PRESETS.map((speed) => ({
   value: `${speed}` as ReplaySpeedValue,
-  label: `${speed}x`,
+  label: `${speed}×`,
 }));
 
 function toReplaySpeedValue(speed: number): ReplaySpeedValue {
@@ -112,7 +112,7 @@ export function ArenaReplayTimelinePanel({
             aria-label="Replay position"
             min={0}
             max={maxDurationMs}
-            step={100}
+            step={1}
             value={safeCurrentTimeMs}
             onChange={(event) => onSeekToTime(Number(event.target.value))}
             className="h-1.5 w-full cursor-pointer accent-blue-300"

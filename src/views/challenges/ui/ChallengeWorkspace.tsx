@@ -1,5 +1,7 @@
 "use client";
 
+import { ReplayCaptureNotice } from "@/features/match-replay/ui/ReplayCaptureNotice";
+
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { Challenge } from "@/entities/challenge";
@@ -26,6 +28,9 @@ export function ChallengeWorkspace({ challenge, contest }: Props) {
     handleLanguageChange,
     handleResizeStart,
     isBusy,
+    isReplayInitializing,
+    replayError,
+    takeOverReplay,
     outputMessage,
     problemTab,
     selectedLanguage,
@@ -55,6 +60,11 @@ export function ChallengeWorkspace({ challenge, contest }: Props) {
       />
 
       <Container className="relative max-w-none 2xl:max-w-470">
+        <ReplayCaptureNotice
+          error={replayError}
+          initializing={isReplayInitializing}
+          onTakeOver={takeOverReplay}
+        />
         {contest && (
           <nav
             aria-label="Workspace sections"
@@ -123,7 +133,8 @@ export function ChallengeWorkspace({ challenge, contest }: Props) {
             code={currentCode}
             customInput={customInput}
             executionStatus={executionStatus}
-            isBusy={isBusy}
+            isBusy={isBusy || Boolean(isReplayInitializing)}
+            readOnly={isReplayInitializing}
             submitDisabled={contest ? !contest.canSubmit : false}
             submitLabel={contest ? "Submit to contest" : undefined}
             languages={challenge.supportedLanguages}

@@ -160,6 +160,7 @@ export type MatchReplayTimelineSnapshot = {
 };
 
 export type MatchReplayTimeline = {
+  tracks?: { userId: string; startedAt: string; durationMs: number }[];
   version: number;
   durationMs: number;
   events: MatchReplayTimelineEvent[];
@@ -168,6 +169,7 @@ export type MatchReplayTimeline = {
 };
 
 export type MatchReplay = {
+  recordingVersion?: number;
   permissions: MatchReplayPermissions;
   match: Match;
   players: MatchReplayPlayer[];

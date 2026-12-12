@@ -1,5 +1,7 @@
 "use client";
 
+import { ReplayCaptureNotice } from "@/features/match-replay/ui/ReplayCaptureNotice";
+
 import Link from "next/link";
 import { useState } from "react";
 import { startMatch } from "@/entities/match/client";
@@ -29,6 +31,9 @@ export function ArenaMatchRoomPageView({ matchId }: Props) {
     currentCode,
     submissionStatus,
     outputMessage,
+    replayCaptureError,
+    takeOverReplay,
+    isReplayInitializing,
     activeWorkspaceTab,
     ownSubmission,
     isSubmitting,
@@ -186,6 +191,11 @@ export function ArenaMatchRoomPageView({ matchId }: Props) {
           selfSolved={selfSolved}
           opponentSolved={opponentSolved}
         />
+        <ReplayCaptureNotice
+          error={replayCaptureError}
+          initializing={isReplayInitializing}
+          onTakeOver={takeOverReplay}
+        />
 
         <div className="grid min-h-[calc(100dvh-11rem)] gap-3 lg:grid-cols-[minmax(22rem,45%)_minmax(24rem,1fr)]">
           <ArenaRoomProblemPanel challenge={challenge} />
@@ -198,6 +208,7 @@ export function ArenaMatchRoomPageView({ matchId }: Props) {
             activeWorkspaceTab={activeWorkspaceTab}
             ownSubmission={ownSubmission}
             isSubmitting={isSubmitting}
+            isReplayInitializing={isReplayInitializing}
             setActiveWorkspaceTab={setActiveWorkspaceTab}
             setSelectedLanguage={setSelectedLanguage}
             setCurrentCode={setCurrentCode}

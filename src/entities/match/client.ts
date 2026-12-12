@@ -13,3 +13,13 @@ export {
   type JoinQueueInput,
 } from "./api/client";
 export { subscribeArenaEvents } from "./api/events";
+export {
+  ingestMatchReplayEvents,
+  ingestMatchReplaySnapshot,
+  openReplaySession,
+  getReplayRecording,
+  type ReplayRecording,
+  type ReplaySession,
+  type ReplayCaptureEvent,
+  type ReplayCaptureSnapshot,
+} from "./api/replayCapture";

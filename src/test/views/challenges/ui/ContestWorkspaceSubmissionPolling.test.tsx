@@ -10,6 +10,13 @@ import { createViewerFixture } from "@/test/fixtures/viewer";
 import { createSubmissionSummaryFixture } from "@/test/features/challenge-execution/model/fixtures";
 
 const activity = vi.hoisted(() => ({ observe: vi.fn(), rejectAccess: vi.fn() }));
+vi.mock("@/features/match-replay/model/capture/useReplayCapture", () => ({
+  useReplayCapture: () => ({
+    recorder: { current: null },
+    initializing: false,
+    error: null,
+  }),
+}));
 vi.mock("@/views/challenges/model/useContestActivity", () => ({
   useContestActivity: () => ({
     progress: {},
