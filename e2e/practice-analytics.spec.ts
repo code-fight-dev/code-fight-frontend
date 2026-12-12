@@ -80,6 +80,35 @@ test("Compose: an owner without attempts sees empty analytics; other viewers can
   }
 });
 
+test("a stale profile clears both panels when another tab switches accounts", async ({
+  page,
+  baseURL,
+}) => {
+  const owner = await signUp(page, baseURL, "practice_a");
+  await page.route(
+    "**/api/practice/summary",
+    (route) => route.fulfill({ status: 503, json: { error: "Try again" } }),
+    { times: 1 },
+  );
+  await page.goto(`/u/${owner.username}`);
+  const retry = page.getByRole("button", { name: "Retry summary" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByText("No practice submissions yet.")).toBeVisible();
+
+  const otherTab = await page.context().newPage();
+  const other = await signUp(otherTab, baseURL, "practice_b");
+  const response = page.waitForResponse((res) =>
+    res.url().endsWith("/api/practice/summary"),
+  );
+  await retry.click();
+  expect((await (await response).json()).ownerId).toBe(other.id);
+  await expect(
+    page.getByText("Practice analytics are unavailable for this session."),
+  ).toBeVisible();
+  await expect(page.getByText("No practice submissions yet.")).toHaveCount(0);
+  await expect(page.getByText("Solved tasks", { exact: true })).toHaveCount(0);
+});
+
 test("Compose profile on mobile: authoritative totals, retry, cursor pages and long content", async ({
   page,
   baseURL,
