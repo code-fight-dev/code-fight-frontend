@@ -67,6 +67,7 @@ export type TaskSubmissionTestResult = {
 export type TaskSubmission = {
   id: string;
   matchId?: string;
+  tournamentId?: string;
   taskId: string;
   userId: string;
   language: string;
@@ -96,6 +97,8 @@ export type TaskSubmission = {
 
 export type TaskSubmissionSummary = {
   id: string;
+  matchId?: string;
+  tournamentId?: string;
   createdAt: string;
   language: string;
   status: ChallengeExecutionStatus;

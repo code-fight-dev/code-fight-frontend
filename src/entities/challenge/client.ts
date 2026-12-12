@@ -4,6 +4,7 @@ export { getChallengeByTaskId } from "./api/challenge";
 export {
   createTaskRun,
   createTaskSubmission,
+  createContestSubmission,
   getCodeRun,
   getSubmission,
 } from "./api/execution";

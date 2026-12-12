@@ -21,6 +21,14 @@ export type UseChallengeExecutionParams = {
   sourceCode: string;
   customInput: string;
   onOpenConsole: () => void;
+  contest?: ContestExecutionContext;
+};
+
+export type ContestExecutionContext = {
+  tournamentId: string;
+  canSubmit: boolean;
+  onSubmissionError: (error: unknown) => void;
+  onSubmissionSettled?: () => void;
 };
 
 export type UseChallengeExecutionResult = {

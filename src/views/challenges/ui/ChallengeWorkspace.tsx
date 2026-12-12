@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { Challenge } from "@/entities/challenge";
+import type { ContestExecutionContext } from "@/features/challenge-execution";
 import { Container } from "@/shared/ui/Container";
 import { useChallengeWorkspaceState } from "../model/useChallengeWorkspaceState";
 import { ChallengeProblemPanel } from "./ChallengeProblemPanel";
@@ -11,9 +12,10 @@ import { ChallengeWorkspaceResizeHandle } from "./ChallengeWorkspaceResizeHandle
 
 type Props = {
   challenge: Challenge;
+  contest?: ContestExecutionContext;
 };
 
-export function ChallengeWorkspace({ challenge }: Props) {
+export function ChallengeWorkspace({ challenge, contest }: Props) {
   const {
     currentCode,
     customInput,
@@ -33,7 +35,7 @@ export function ChallengeWorkspace({ challenge }: Props) {
     submissions,
     workspaceStyle,
     workspaceTab,
-  } = useChallengeWorkspaceState(challenge);
+  } = useChallengeWorkspaceState(challenge, contest);
 
   return (
     <section className="challenge-page relative overflow-hidden py-4 sm:py-5 lg:py-6">
@@ -49,11 +51,15 @@ export function ChallengeWorkspace({ challenge }: Props) {
       <Container className="relative max-w-none 2xl:max-w-470">
         <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
-            href="/challenges"
+            href={
+              contest
+                ? `/tournaments/${encodeURIComponent(contest.tournamentId)}`
+                : "/challenges"
+            }
             className="challenge-focus-ring inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-(--app-option-border) bg-(--app-option-bg) px-3 text-[13px] font-semibold text-(--app-text-muted) transition-colors hover:border-(--app-option-active-border) hover:text-(--app-text-strong)"
           >
             <ChevronLeft aria-hidden className="h-4 w-4" />
-            All challenges
+            {contest ? "Back to contest" : "All challenges"}
           </Link>
 
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-(--app-text-faint)">
@@ -85,6 +91,8 @@ export function ChallengeWorkspace({ challenge }: Props) {
             customInput={customInput}
             executionStatus={executionStatus}
             isBusy={isBusy}
+            submitDisabled={contest ? !contest.canSubmit : false}
+            submitLabel={contest ? "Submit to contest" : undefined}
             languages={challenge.supportedLanguages}
             outputMessage={outputMessage}
             selectedLanguage={selectedLanguage}

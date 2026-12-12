@@ -47,6 +47,17 @@ describe("viewer session api", () => {
     await expect(getCurrentViewer()).rejects.toThrow("Failed to fetch current user");
   });
 
+  it.each([403, 503])(
+    "preserves status %s when session verification fails",
+    async (status) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status })));
+      await expect(getCurrentViewer()).rejects.toMatchObject({
+        name: "ManagementError",
+        status,
+      });
+    },
+  );
+
   it("throws when current viewer response shape is invalid", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ user: { id: "broken" } }), {
