@@ -24,7 +24,7 @@ export function TournamentDraftForm(
         event.preventDefault();
         void form.save();
       }}
-      className="app-surface grid content-start gap-5 rounded-3xl border border-(--app-control-secondary-border) p-6"
+      className="tournament-card grid min-w-0 content-start gap-5 rounded-2xl p-5 sm:p-6"
     >
       <h2 className="text-xl font-semibold">
         {props.draft ? "Edit draft" : "Create draft"}

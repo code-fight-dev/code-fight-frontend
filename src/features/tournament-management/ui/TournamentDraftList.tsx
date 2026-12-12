@@ -27,7 +27,7 @@ export function TournamentDraftList({
   onRefresh,
 }: TournamentDraftListProps) {
   return (
-    <div className="app-surface rounded-3xl border border-(--app-control-secondary-border) p-6">
+    <div className="tournament-card min-w-0 rounded-2xl p-5 sm:p-6">
       <h2 className="text-xl font-semibold">Tournament drafts</h2>
       <p className="mt-2 text-sm text-(--app-text-soft)">
         Drafts are visible to their organizer and administrators.

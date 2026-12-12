@@ -9,6 +9,18 @@ import { createSharedContestFixture } from "@/test/fixtures/tournament";
 import { createViewerFixture } from "@/test/fixtures/viewer";
 import { createSubmissionSummaryFixture } from "@/test/features/challenge-execution/model/fixtures";
 
+const activity = vi.hoisted(() => ({ observe: vi.fn(), rejectAccess: vi.fn() }));
+vi.mock("@/views/challenges/model/useContestActivity", () => ({
+  useContestActivity: () => ({
+    progress: {},
+    loading: false,
+    error: "",
+    refresh: async () => {},
+    observe: activity.observe,
+    rejectAccess: activity.rejectAccess,
+  }),
+}));
+
 vi.mock("@/entities/viewer", () => ({
   getCurrentViewer: vi.fn(),
   useViewerSession: () => ({
@@ -56,6 +68,7 @@ describe("contest submission verdict polling access", () => {
   it.each([401, 403])(
     "clears private history and prevents more submissions after polling returns HTTP %s",
     async (status) => {
+      // Given
       const fetch = vi
         .fn()
         .mockResolvedValueOnce(
@@ -85,16 +98,28 @@ describe("contest submission verdict polling access", () => {
           ),
         );
       vi.stubGlobal("fetch", fetch);
+
+      // When
       render(<ContestWorkspace id="tournament-id" taskId="task-1" />);
       await act(async () => {});
       fireEvent.click(screen.getByRole("button", { name: "Submissions" }));
+
+      // Then
       expect(screen.getAllByRole("article")).toHaveLength(1);
       const submit = screen.getByRole("button", { name: "Submit to contest" });
       expect(submit).toBeEnabled();
+
+      // When
       await act(async () => fireEvent.click(submit));
+
+      // Then
       expect(screen.getAllByRole("article")).toHaveLength(2);
       expect(fetch).toHaveBeenCalledTimes(1);
+
+      // When
       await act(async () => vi.advanceTimersByTimeAsync(1500));
+
+      // Then
       expect(fetch).toHaveBeenNthCalledWith(
         2,
         expect.stringContaining("/api/submissions/pending-submission"),
@@ -105,8 +130,12 @@ describe("contest submission verdict polling access", () => {
       expect(
         screen.queryByRole("button", { name: "Submit to contest" }),
       ).not.toBeInTheDocument();
+
+      // When
       fireEvent.click(submit);
       await act(async () => vi.advanceTimersByTimeAsync(30_000));
+
+      // Then
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(getChallengeByTaskId).toHaveBeenCalledTimes(1);
     },

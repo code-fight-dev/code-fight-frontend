@@ -20,8 +20,13 @@ vi.mock("@/entities/tournament", async () => ({
 beforeEach(() => vi.resetAllMocks());
 describe("shared contest results and participation history", () => {
   it("shows the Backend problem order and score without round-robin fixtures or actions", async () => {
+    // Given
     vi.mocked(getTournamentBoard).mockResolvedValue(createSharedContestFixture());
+
+    // When
     render(<TournamentBoardView id="tournament-id" />);
+
+    // Then
     expect(await screen.findByRole("link", { name: /1\. Mirror Log/ })).toHaveAttribute(
       "href",
       "/tournaments/tournament-id/problems/task-1",
@@ -29,7 +34,7 @@ describe("shared contest results and participation history", () => {
     expect(screen.getByRole("columnheader", { name: "Solved" })).toBeInTheDocument();
     const row = screen.getAllByRole("row")[1];
     expect(within(row).getByText("#3")).toBeInTheDocument();
-    expect(within(row).getByText("1,247 s")).toBeInTheDocument();
+    expect(within(row).getByText("20m 47s")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Rounds" })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Wins" })).not.toBeInTheDocument();
     expect(
@@ -37,10 +42,15 @@ describe("shared contest results and participation history", () => {
     ).not.toBeInTheDocument();
   });
   it("does not reveal guessed tasks before Backend exposes the problem list", async () => {
+    // Given
     const board = createSharedContestFixture({ problems: [], standings: [] });
     board.tournament.status = "published";
     vi.mocked(getTournamentBoard).mockResolvedValue(board);
+
+    // When
     render(<TournamentBoardView id="tournament-id" />);
+
+    // Then
     expect(
       await screen.findByText("Problems will appear after the scheduled start."),
     ).toBeInTheDocument();
@@ -48,6 +58,7 @@ describe("shared contest results and participation history", () => {
     expect(screen.queryByRole("link", { name: /Mirror Log/ })).not.toBeInTheDocument();
   });
   it("shows final rank, solved, penalty and rating from history rather than duel stats", async () => {
+    // Given
     vi.mocked(getTournamentHistory).mockResolvedValue({
       items: [
         createTournamentParticipationFixture({
@@ -60,19 +71,28 @@ describe("shared contest results and participation history", () => {
         }),
       ],
     });
+
+    // When
     render(<TournamentHistory />);
+
+    // Then
     expect(await screen.findByText("#7")).toBeInTheDocument();
-    expect(screen.getByText("1,337 s")).toBeInTheDocument();
+    expect(screen.getByText("22m 17s")).toBeInTheDocument();
     expect(screen.getByText("(+13)")).toBeInTheDocument();
     expect(screen.getByText("1,700 → 1,713")).toBeInTheDocument();
     expect(screen.queryByText("Played")).not.toBeInTheDocument();
     expect(screen.queryByText("Wins")).not.toBeInTheDocument();
   });
   it("does not silently render an unknown format as round-robin", async () => {
+    // Given
     const board = createSharedContestFixture();
     board.tournament.format = "future_format";
     vi.mocked(getTournamentBoard).mockResolvedValue(board);
+
+    // When
     render(<TournamentBoardView id="tournament-id" />);
+
+    // Then
     expect(
       await screen.findByText("This tournament format is not supported yet."),
     ).toBeInTheDocument();

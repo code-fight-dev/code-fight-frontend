@@ -22,5 +22,7 @@ export function getFixtureStatusLabel(status: string) {
   }
 }
 export function formatContestPenalty(seconds: number | null | undefined) {
-  return seconds == null ? "—" : `${new Intl.NumberFormat("en-US").format(seconds)} s`;
+  if (seconds == null) return "—";
+  const minutes = new Intl.NumberFormat("en-US").format(Math.floor(seconds / 60));
+  return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
