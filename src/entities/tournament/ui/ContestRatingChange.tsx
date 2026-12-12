@@ -9,7 +9,7 @@ export function ContestRatingChange({
   contestRatingAfter: after,
 }: ContestRatingResult) {
   if (before == null && after == null) {
-    return <span className="text-(--app-text-soft)">No rating change available</span>;
+    return <span className="text-(--app-text-muted)">No rating change available</span>;
   }
   const delta = before != null && after != null ? after - before : null;
   return (
@@ -23,10 +23,10 @@ export function ContestRatingChange({
           className={cn(
             "font-semibold",
             delta > 0
-              ? "text-emerald-500"
+              ? "text-(--app-result-positive)"
               : delta < 0
-                ? "text-rose-500"
-                : "text-(--app-text-soft)",
+                ? "text-(--app-result-negative)"
+                : "text-(--app-text-muted)",
           )}
         >
           ({changeFormatter.format(delta)})

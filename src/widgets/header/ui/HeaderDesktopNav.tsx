@@ -8,7 +8,10 @@ type Props = {
 
 export function HeaderDesktopNav({ isElevated }: Props) {
   return (
-    <nav className="absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-3 lg:flex xl:gap-5 2xl:gap-6">
+    <nav
+      aria-label="Primary navigation"
+      className="absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-2 xl:flex 2xl:gap-6"
+    >
       {HEADER_NAV.map((item) => (
         <Link
           key={item.href}
