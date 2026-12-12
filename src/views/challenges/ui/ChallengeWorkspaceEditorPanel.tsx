@@ -101,7 +101,9 @@ export function ChallengeWorkspaceEditorPanel({
       <CodeEditorPanel
         language={selectedLanguageMeta.monacoLanguage}
         value={code}
-        fileName={`solution.${selectedLanguageMeta.extension}`}
+        fileName={
+          selectedLanguageMeta.fileName ?? `solution.${selectedLanguageMeta.extension}`
+        }
         onChange={onCodeChange}
       />
 

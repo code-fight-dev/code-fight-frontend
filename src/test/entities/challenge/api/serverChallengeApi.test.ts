@@ -139,6 +139,30 @@ describe("challenge server api", () => {
     vi.restoreAllMocks();
   });
 
+  it("retains the advertised Java runtime and starter during server rendering", async () => {
+    const javaStarter = "public class Main { public static void main(String[] args) {} }";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          task: createChallengeTaskPayload({
+            slug: "mirror-log",
+            kind: "algorithmic",
+            supportedLanguages: ["java"],
+            languageVersions: { java: "21" },
+            starterCodeByLanguage: { java: javaStarter },
+          }),
+        }),
+      ),
+    );
+
+    expect(await getChallengeBySlug("mirror-log")).toMatchObject({
+      supportedLanguages: ["java"],
+      languageVersions: { java: "21" },
+      starterCodeByLanguage: { java: javaStarter },
+    });
+  });
+
   describe("getChallenges", () => {
     it("throws when request fails", async () => {
       const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 500 }));

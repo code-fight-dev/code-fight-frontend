@@ -94,7 +94,9 @@ export function ArenaRoomWorkspaceShell({
       <ArenaCodeEditorPanel
         language={selectedLanguageMeta.monacoLanguage}
         value={currentCode}
-        fileName={`solution.${selectedLanguageMeta.extension}`}
+        fileName={
+          selectedLanguageMeta.fileName ?? `solution.${selectedLanguageMeta.extension}`
+        }
         onChange={setCurrentCode}
       />
 
