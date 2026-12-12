@@ -18,11 +18,12 @@ services:
   judge-runtime-builder:
     image: docker:27-cli
     command:
-      [
-        sh,
-        -c,
-        "docker build -f /judge/docker/judge-node/Dockerfile -t codefight-playwright-node:24 /judge",
-      ]
+      - sh
+      - -ec
+      - |
+        docker build -f /judge/docker/judge-node/Dockerfile -t codefight-playwright-node:24 /judge
+        docker build -f /judge/docker/judge-java/Dockerfile -t codefight-playwright-java:21 /judge
+        docker build -f /judge/docker/judge-csharp/Dockerfile -t codefight-playwright-csharp:12 /judge
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ../../code-fight-judge:/judge:ro
@@ -39,6 +40,8 @@ services:
       JUDGE_CALLBACK_TOKEN: ${JUDGE_CALLBACK_TOKEN:?Run the E2E stack script}
       JUDGE_CALLBACK_URL: http://backend:8080/internal/judge/callback
       JUDGE_NODE_IMAGE: codefight-playwright-node:24
+      JUDGE_JAVA_IMAGE: codefight-playwright-java:21
+      JUDGE_CSHARP_IMAGE: codefight-playwright-csharp:12
       JUDGE_RUNTIME: runc
       JUDGE_WORKDIR: /tmp/codefight-playwright/jobs
     volumes:
