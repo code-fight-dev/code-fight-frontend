@@ -84,11 +84,15 @@ describe("replay capture API", () => {
           ),
       );
       // When
-      const response = openReplaySession("/matches/id/replay", {
+      const response = openReplaySession("/matches/id/replay", "player", {
         language: "python",
         source_code: "",
       });
       // Then
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining("/session?expectedOwnerId=player"),
+        expect.anything(),
+      );
       await expect(response).rejects.toMatchObject({
         name: "ManagementError",
         status,

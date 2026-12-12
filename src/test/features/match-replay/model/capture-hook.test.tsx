@@ -50,6 +50,24 @@ afterEach(() => {
 });
 
 describe("useReplayCapture", () => {
+  it("binds session, edits and checkpoints to the viewer who owns the local queue", async () => {
+    const { result } = renderHook(() => useReplayCapture(params()));
+    await act(async () => {});
+    expect(openReplaySession).toHaveBeenCalledWith(
+      path,
+      "player",
+      expect.anything(),
+      expect.any(AbortSignal),
+    );
+    const recorder = result.current.recorder.current!;
+    recorder.change("my draft");
+    await act(async () => recorder.finish());
+    expect(vi.mocked(managementRequest).mock.calls.map(([url]) => url)).toEqual([
+      `${path}/events?expectedOwnerId=player`,
+      `${path}/snapshots?expectedOwnerId=player`,
+    ]);
+  });
+
   it.each(["ack", "denied"])(
     "keeps the shared outbox and original pauses through ownership transfer, reload and a late %s",
     async (late) => {
@@ -94,7 +112,7 @@ describe("useReplayCapture", () => {
       });
       const delivered = vi
         .mocked(managementRequest)
-        .mock.calls.filter(([url]) => url.endsWith("/events"))
+        .mock.calls.filter(([url]) => url.endsWith("/events?expectedOwnerId=player"))
         .at(-1)![1]!.body as { events: Array<{ t_ms: number }> };
       expect(delivered.events.map((event) => event.t_ms)).toEqual([1000, 4000]);
       const transferred = localStorage.getItem(storageKey);
@@ -244,7 +262,7 @@ describe("useReplayCapture", () => {
     await act(async () => {});
     // Then
     expect(managementRequest).toHaveBeenCalledWith(
-      `${path}/events`,
+      `${path}/events?expectedOwnerId=player`,
       expect.objectContaining({ keepalive: true }),
     );
     expect(result.current.recorder.current).toBeNull();

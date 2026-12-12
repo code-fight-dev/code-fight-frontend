@@ -36,14 +36,18 @@ export type ReplaySession = {
 
 export async function openReplaySession(
   path: string,
+  expectedOwnerId: string,
   initial: { language: string; source_code: string },
   signal?: AbortSignal,
 ): Promise<ReplaySession> {
-  const body = await managementRequest(`${path}/session`, {
-    method: "POST",
-    body: initial,
-    signal,
-  });
+  const body = await managementRequest(
+    `${path}/session?expectedOwnerId=${encodeURIComponent(expectedOwnerId)}`,
+    {
+      method: "POST",
+      body: initial,
+      signal,
+    },
+  );
   if (
     !isRecord(body) ||
     body.version !== 2 ||

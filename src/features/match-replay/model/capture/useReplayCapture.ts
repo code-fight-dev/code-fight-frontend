@@ -41,6 +41,8 @@ export function useReplayCapture(params: Params) {
     const initial = latest.current;
     if ((!initial.enabled && !initial.recover) || !initial.viewerId || !initial.language)
       return;
+    const expectedOwnerId = initial.viewerId;
+    const ownerQuery = new URLSearchParams({ expectedOwnerId }).toString();
     if (!initial.enabled) {
       try {
         const saved = JSON.parse(
@@ -74,6 +76,7 @@ export function useReplayCapture(params: Params) {
             initializing = true;
             const session = await openReplaySession(
               initial.scopePath,
+              expectedOwnerId,
               { language: initial.language!, source_code: initial.sourceCode },
               controller.signal,
             );
@@ -84,13 +87,13 @@ export function useReplayCapture(params: Params) {
               { language: session.language, sourceCode: session.source_code },
               {
                 events: (events) =>
-                  managementRequest(`${initial.scopePath}/events`, {
+                  managementRequest(`${initial.scopePath}/events?${ownerQuery}`, {
                     method: "POST",
                     body: { events },
                     keepalive: true,
                   }),
                 snapshot: (snapshot) =>
-                  managementRequest(`${initial.scopePath}/snapshots`, {
+                  managementRequest(`${initial.scopePath}/snapshots?${ownerQuery}`, {
                     method: "POST",
                     body: snapshot,
                   }),

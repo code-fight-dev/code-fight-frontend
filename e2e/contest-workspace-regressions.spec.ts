@@ -102,7 +102,7 @@ for (const failure of ["404", "offline"] as const) {
     // Given
     const user = await signUp(page, baseURL);
     const { task, endpoint, path } = await mockContest(page, user);
-    await page.route("**/replay/session", (route) =>
+    await page.route("**/replay/session?expectedOwnerId=*", (route) =>
       failure === "offline"
         ? route.abort("internetdisconnected")
         : route.fulfill({ status: 404, json: { error: "Replay unavailable" } }),

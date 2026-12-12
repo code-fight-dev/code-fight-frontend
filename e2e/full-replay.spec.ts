@@ -62,7 +62,7 @@ async function recordingReady(
 ) {
   const opened = page.waitForResponse(
     (response) =>
-      response.url().endsWith(`${path}/session`) &&
+      new URL(response.url()).pathname.endsWith(`${path}/session`) &&
       response.request().method() === "POST",
     { timeout: 30_000 },
   );
@@ -158,7 +158,8 @@ test("Arena persists both players' Monaco timelines and opens them in a fresh se
     const otherTab = await first.newPage();
     let otherSessionRequests = 0;
     otherTab.on("request", (request) => {
-      if (request.url().endsWith(`${path}/session`)) otherSessionRequests++;
+      if (new URL(request.url()).pathname.endsWith(`${path}/session`))
+        otherSessionRequests++;
     });
     await otherTab.goto(`/arena/match/${match.id}`);
     await expect(
@@ -173,7 +174,7 @@ test("Arena persists both players' Monaco timelines and opens them in a fresh se
       otherTab.getByRole("button", { name: "Continue in this tab", exact: true }),
     ).toBeVisible();
     expect(otherSessionRequests).toBe(0);
-    await firstPage.route(`**${path}/events`, (route) =>
+    await firstPage.route(`**${path}/events?expectedOwnerId=*`, (route) =>
       route.abort("internetdisconnected"),
     );
     // Deliberate user inactivity must remain visible in the persisted recording.
@@ -194,7 +195,7 @@ test("Arena persists both players' Monaco timelines and opens them in a fresh se
     );
     // When
     const transferred = otherTab.waitForResponse((response) =>
-      response.url().endsWith(`${path}/session`),
+      new URL(response.url()).pathname.endsWith(`${path}/session`),
     );
     await otherTab
       .getByRole("button", { name: "Continue in this tab", exact: true })
@@ -217,7 +218,7 @@ test("Arena persists both players' Monaco timelines and opens them in a fresh se
       return (await response.json()).source_code;
     };
     await expect.poll(savedSource, { timeout: 15_000 }).toBe("// arena-other-tab");
-    await firstPage.unroute(`**${path}/events`);
+    await firstPage.unroute(`**${path}/events?expectedOwnerId=*`);
     await firstPage
       .getByRole("button", { name: "Continue in this tab", exact: true })
       .click();
@@ -442,7 +443,7 @@ test("shared problem-set preserves independent task starts, edits, activity and 
     const [first, second] = board.problems as Array<{ taskId: string; title: string }>;
     const firstPath = `/api/tournaments/${draft.id}/problems/${first.taskId}/replay`;
     const secondPath = `/api/tournaments/${draft.id}/problems/${second.taskId}/replay`;
-    await page.route(`**${secondPath}/events`, (route) =>
+    await page.route(`**${secondPath}/events?expectedOwnerId=*`, (route) =>
       route.abort("internetdisconnected"),
     );
     const firstSession = await recordingReady(
@@ -523,7 +524,7 @@ test("shared problem-set preserves independent task starts, edits, activity and 
     await page.getByRole("button", { name: "Run Code", exact: true }).click();
     const firstRunId = await firstRun;
     const openedSecond = page.waitForResponse((response) =>
-      response.url().endsWith(`${secondPath}/session`),
+      new URL(response.url()).pathname.endsWith(`${secondPath}/session`),
     );
     await page.getByRole("link", { name: new RegExp(`2\\. ${second.title}`) }).click();
     const secondSession = await (await openedSecond).json();
@@ -622,7 +623,7 @@ test("shared problem-set preserves independent task starts, edits, activity and 
       page.getByRole("button", { name: "Submit to contest", exact: true }),
     ).toBeEnabled({ timeout: 60_000 });
     const resumedFirst = page.waitForResponse((response) =>
-      response.url().endsWith(`${firstPath}/session`),
+      new URL(response.url()).pathname.endsWith(`${firstPath}/session`),
     );
     await page.getByRole("link", { name: new RegExp(`1\\. ${first.title}`) }).click();
     const resumed = await (await resumedFirst).json();
@@ -636,7 +637,7 @@ test("shared problem-set preserves independent task starts, edits, activity and 
 
     // When
     const reloadedFirst = page.waitForResponse((response) =>
-      response.url().endsWith(`${firstPath}/session`),
+      new URL(response.url()).pathname.endsWith(`${firstPath}/session`),
     );
     await page.reload();
     expect((await (await reloadedFirst).json()).started_at).toBe(firstSession.started_at);
@@ -655,7 +656,7 @@ test("shared problem-set preserves independent task starts, edits, activity and 
       .toBe("completed");
 
     // When
-    await page.unroute(`**${secondPath}/events`);
+    await page.unroute(`**${secondPath}/events?expectedOwnerId=*`);
     await page.goto(`/tournaments/${draft.id}/problems/${second.taskId}`);
     await expect
       .poll(
