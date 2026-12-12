@@ -19,6 +19,7 @@ export type {
   TournamentBoard,
   TournamentFixture,
   TournamentStanding,
+  ContestRatingResult,
   TournamentSchedule,
   ScheduledTournamentInput,
   TournamentStatus,

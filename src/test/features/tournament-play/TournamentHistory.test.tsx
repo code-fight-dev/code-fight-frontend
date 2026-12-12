@@ -22,6 +22,43 @@ beforeEach(() => {
 });
 
 describe("tournament participation history", () => {
+  it("shows the supplied contest rating change and rank next to a completed result", async () => {
+    vi.mocked(getTournamentHistory).mockResolvedValue({
+      items: [
+        createTournamentParticipationFixture({
+          rank: 5,
+          contestRatingBefore: 1000,
+          contestRatingAfter: 1016,
+        }),
+      ],
+    });
+    render(<TournamentHistory />);
+    expect(await screen.findByText("Contest rating:")).toBeInTheDocument();
+    expect(screen.getByText("1,000 → 1,016")).toBeInTheDocument();
+    expect(screen.getByText("(+16)")).toBeInTheDocument();
+    expect(screen.getByText("#5")).toBeInTheDocument();
+  });
+
+  it("does not invent a rank or rating for a new participant", async () => {
+    vi.mocked(getTournamentHistory).mockResolvedValue({
+      items: [
+        createTournamentParticipationFixture({
+          rank: undefined,
+          played: 0,
+          wins: 0,
+          draws: 0,
+          points: 0,
+          contestRatingBefore: null,
+          contestRatingAfter: null,
+        }),
+      ],
+    });
+    render(<TournamentHistory />);
+    expect(await screen.findByText("No rating change available")).toBeInTheDocument();
+    expect(screen.queryByText("Rank")).not.toBeInTheDocument();
+    expect(screen.queryByText("#1")).not.toBeInTheDocument();
+  });
+
   it("does not fetch private history for a signed-out viewer", () => {
     session.viewer = null;
     render(<TournamentHistory />);

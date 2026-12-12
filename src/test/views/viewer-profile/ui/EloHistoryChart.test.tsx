@@ -30,7 +30,9 @@ describe("views/viewer-profile/ui/EloHistoryChart", () => {
   it("renders empty state and range controls when no history points exist", () => {
     render(<EloHistoryChart points={[]} accentColor="#3b82f6" />);
 
-    expect(screen.getByRole("heading", { name: "Elo History" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Duel rating history" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "1M" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "3M" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "6M" })).toBeInTheDocument();
