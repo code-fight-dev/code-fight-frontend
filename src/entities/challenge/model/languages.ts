@@ -27,6 +27,13 @@ export const PROGRAMMING_LANGUAGES = [
     fileName: "Main.java",
   },
   {
+    id: "csharp",
+    label: "C#",
+    monacoLanguage: "csharp",
+    extension: "cs",
+    fileName: "Program.cs",
+  },
+  {
     id: "cpp",
     label: "C++",
     monacoLanguage: "cpp",
