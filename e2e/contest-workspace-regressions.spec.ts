@@ -64,7 +64,7 @@ async function mockContest(page: Page, user: { id: string; username: string }) {
     async (route) => {
       const body = route.request().postDataJSON();
       await route.fulfill({
-        json: route.request().url().endsWith("/session")
+        json: new URL(route.request().url()).pathname.endsWith("/session")
           ? {
               version: 2,
               started_at: new Date().toISOString(),
