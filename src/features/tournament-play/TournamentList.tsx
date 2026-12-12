@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   listPublishedTournaments,
+  getTournamentStatusLabel,
   type PublishedTournament,
 } from "@/entities/tournament";
 import { canOrganizeTournaments, useViewerSession } from "@/entities/viewer";
 import { managementErrorMessage } from "@/shared/api/management";
+import { TournamentSchedule } from "@/entities/tournament/ui/TournamentSchedule";
 
 export function TournamentList() {
   const { viewer } = useViewerSession();
@@ -17,7 +19,9 @@ export function TournamentList() {
   useEffect(() => {
     const controller = new AbortController();
     listPublishedTournaments(controller.signal)
-      .then(setItems)
+      .then((next) => {
+        if (!controller.signal.aborted) setItems(next);
+      })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setError(managementErrorMessage(error));
       });
@@ -48,8 +52,9 @@ export function TournamentList() {
                 {item.title}
               </Link>
               <p className="mt-2 text-sm capitalize">
-                {item.status === "published" ? "Registration open" : item.status}
+                {getTournamentStatusLabel(item.status, item.startsAt !== null)}
               </p>
+              <TournamentSchedule schedule={item} />
             </li>
           ))}
         </ul>

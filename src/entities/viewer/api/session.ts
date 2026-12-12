@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "@/shared/config/api";
 import { withRequestDeadline } from "@/shared/api/requestDeadline";
+import { ManagementError } from "@/shared/api/management";
 import { isViewer } from "../model/types";
 
 type CurrentViewerResponse = {
@@ -20,7 +21,7 @@ export async function getCurrentViewer(callerSignal?: AbortSignal) {
     }
 
     if (!response.ok) {
-      throw new Error("Failed to fetch current user");
+      throw new ManagementError("Failed to fetch current user", response.status);
     }
 
     const body = (await response

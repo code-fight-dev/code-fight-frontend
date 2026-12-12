@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/shared/config/api";
+import { ManagementError, managementRequest } from "@/shared/api/management";
 import {
   parseCodeRunFromSnakeCase,
   parseTaskSubmissionFromSnakeCase,
@@ -43,7 +44,12 @@ async function requestTaskSubmission(
   const body = await parseResponseBody(response);
 
   if (!response.ok) {
-    throw new Error(getErrorMessage(body, fallbackMessage));
+    throw new ManagementError(
+      getErrorMessage(body, fallbackMessage),
+      response.status,
+      undefined,
+      response.headers.get("X-Request-ID") ?? undefined,
+    );
   }
 
   const submission = parseTaskSubmissionFromSnakeCase(body);
@@ -101,6 +107,35 @@ export async function createTaskSubmission(
     },
     "Failed to submit solution",
   );
+}
+
+export async function createContestSubmission(
+  tournamentId: string,
+  taskId: string,
+  payload: CreateTaskSubmissionPayload,
+  signal?: AbortSignal,
+): Promise<TaskSubmission> {
+  const body = await managementRequest(
+    `/tournaments/${encodeURIComponent(tournamentId)}/problems/${encodeURIComponent(taskId)}/submissions`,
+    {
+      method: "POST",
+      signal,
+      body: {
+        language: payload.language,
+        language_version: payload.languageVersion,
+        source_code: payload.sourceCode,
+      },
+    },
+  );
+  const submission = parseTaskSubmissionFromSnakeCase(body);
+  if (
+    !submission ||
+    submission.tournamentId !== tournamentId ||
+    submission.taskId !== taskId ||
+    submission.matchId
+  )
+    throw new Error("Invalid contest submission response");
+  return submission;
 }
 
 export async function getSubmission(

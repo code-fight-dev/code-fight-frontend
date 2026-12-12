@@ -75,7 +75,7 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
     { language: "java", code: "public class Main {}", fileName: "Main.java" },
   ] as const)(
     "wires the $language editor and workspace actions",
-    ({ language, code, fileName }) => {
+    async ({ language, code, fileName }) => {
       const onAction = vi.fn();
       const onWorkspaceTabChange = vi.fn();
 
@@ -102,7 +102,7 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
       );
 
       expect(screen.getByTestId("language-selector")).toBeInTheDocument();
-      expect(screen.getByTestId("code-editor-panel")).toBeInTheDocument();
+      expect(await screen.findByTestId("code-editor-panel")).toBeInTheDocument();
       expect(screen.getByTestId("testcase-panel")).toBeInTheDocument();
       expect(screen.queryByTestId("output-panel")).not.toBeInTheDocument();
 
