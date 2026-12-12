@@ -2,11 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { changeTournamentStatus, type TournamentDraft } from "@/entities/tournament";
+import {
+  changeTournamentStatus,
+  publishSharedProblemSet,
+  type TournamentDraft,
+  type TournamentFormat,
+} from "@/entities/tournament";
 import { managementErrorMessage } from "@/shared/api/management";
 import { Button } from "@/shared/ui/Button";
 import { buildTournamentSchedule, EMPTY_SCHEDULE } from "../model/schedule";
 import { TournamentScheduleFields } from "./TournamentScheduleFields";
+import { ContestTaskSelector, MAX_CONTEST_PROBLEMS } from "./ContestTaskSelector";
 
 export function PublishTournament({
   draft,
@@ -23,18 +29,35 @@ export function PublishTournament({
   const [error, setError] = useState("");
   const [scheduled, setScheduled] = useState(false);
   const [schedule, setSchedule] = useState(EMPTY_SCHEDULE);
+  const [format, setFormat] = useState<TournamentFormat>("round_robin");
+  const [taskSlugs, setTaskSlugs] = useState<string[]>([]);
+  const shared = format === "shared_problem_set";
 
   async function publish() {
     setPublishing(true);
     setError("");
     try {
-      await changeTournamentStatus(
-        draft.id,
-        "published",
-        draft.configVersion,
-        taskSlug,
-        scheduled ? buildTournamentSchedule(schedule) : undefined,
-      );
+      if (shared) {
+        if (
+          !taskSlugs.length ||
+          taskSlugs.length > MAX_CONTEST_PROBLEMS ||
+          new Set(taskSlugs).size !== taskSlugs.length
+        )
+          throw new Error("Select 1–20 distinct contest problems.");
+        await publishSharedProblemSet(
+          draft.id,
+          draft.configVersion,
+          taskSlugs,
+          buildTournamentSchedule(schedule),
+        );
+      } else
+        await changeTournamentStatus(
+          draft.id,
+          "published",
+          draft.configVersion,
+          taskSlug,
+          scheduled ? buildTournamentSchedule(schedule) : undefined,
+        );
       router.push("/tournaments/" + draft.id);
     } catch (error) {
       setError(managementErrorMessage(error));
@@ -46,31 +69,54 @@ export function PublishTournament({
   return (
     <div className="grid gap-3 border-t border-(--app-control-secondary-border) pt-4">
       <label className="grid gap-2">
-        Tournament challenge
+        Tournament format
         <select
-          className="rounded-xl border border-(--app-control-secondary-border) bg-(--app-control-secondary-bg) px-3 py-2"
-          value={taskSlug}
+          value={format}
           disabled={disabled || publishing}
-          onChange={(event) => setTaskSlug(event.target.value)}
+          onChange={(event) => setFormat(event.target.value as TournamentFormat)}
+          className="rounded-xl border border-(--app-control-secondary-border) bg-(--app-control-secondary-bg) px-3 py-2"
         >
-          <option value="">Select a challenge</option>
-          {tasks.map((task) => (
-            <option key={task.slug} value={task.slug}>
-              {task.title}
-            </option>
-          ))}
+          <option value="round_robin">Round-robin duels</option>
+          <option value="shared_problem_set">Shared problem-set</option>
         </select>
       </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={scheduled}
-          disabled={disabled || publishing}
-          onChange={(event) => setScheduled(event.target.checked)}
+      {shared ? (
+        <ContestTaskSelector
+          tasks={tasks}
+          value={taskSlugs}
+          disabled={Boolean(disabled || publishing)}
+          onChange={setTaskSlugs}
         />
-        Schedule automatic start and end
-      </label>
-      {scheduled && (
+      ) : (
+        <>
+          <label className="grid gap-2">
+            Tournament challenge
+            <select
+              className="rounded-xl border border-(--app-control-secondary-border) bg-(--app-control-secondary-bg) px-3 py-2"
+              value={taskSlug}
+              disabled={disabled || publishing}
+              onChange={(event) => setTaskSlug(event.target.value)}
+            >
+              <option value="">Select a challenge</option>
+              {tasks.map((task) => (
+                <option key={task.slug} value={task.slug}>
+                  {task.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={scheduled}
+              disabled={disabled || publishing}
+              onChange={(event) => setScheduled(event.target.checked)}
+            />
+            Schedule automatic start and end
+          </label>
+        </>
+      )}
+      {(shared || scheduled) && (
         <TournamentScheduleFields
           values={schedule}
           disabled={Boolean(disabled || publishing)}
@@ -80,7 +126,7 @@ export function PublishTournament({
       {error && <p role="alert">{error}</p>}
       <Button
         type="button"
-        disabled={disabled || !taskSlug || publishing}
+        disabled={disabled || (shared ? !taskSlugs.length : !taskSlug) || publishing}
         onClick={() => void publish()}
       >
         {publishing ? "Publishing…" : "Publish and open registration"}

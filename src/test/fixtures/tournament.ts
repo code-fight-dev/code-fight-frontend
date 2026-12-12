@@ -124,3 +124,42 @@ export function createTournamentScenarios() {
   });
   return { upcoming, registrationClosed, readyDeadlineElapsed, completed };
 }
+
+export function createSharedContestFixture(
+  overrides: Partial<TournamentBoard> = {},
+): TournamentBoard {
+  return createTournamentBoardFixture({
+    tournament: createPublishedTournamentFixture({
+      format: "shared_problem_set",
+      status: "running",
+    }),
+    fixtures: [],
+    problems: [
+      {
+        taskId: "task-1",
+        slug: "mirror-log",
+        title: "Mirror Log",
+        difficulty: "easy",
+        position: 1,
+      },
+      {
+        taskId: "task-2",
+        slug: "signal-stabilizer",
+        title: "Signal Stabilizer",
+        difficulty: "medium",
+        position: 2,
+      },
+    ],
+    standings: [
+      createTournamentStandingFixture({
+        userId: "viewer-1",
+        username: "alice",
+        rank: 3,
+        solved: 1,
+        penaltySeconds: 1247,
+        judgedSubmissions: 3,
+      }),
+    ],
+    ...overrides,
+  });
+}

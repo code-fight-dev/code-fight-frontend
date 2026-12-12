@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import type { ChallengeLanguage, ChallengeTestCase } from "@/entities/challenge";
 import { PROGRAMMING_LANGUAGE_BY_ID } from "@/entities/challenge";
 import type {
@@ -8,18 +9,31 @@ import type {
   WorkspaceTab,
   ChallengeWorkspaceAction,
 } from "../model/workspace";
-import { CodeEditorPanel } from "./CodeEditorPanel";
 import { ChallengeWorkspaceActionButton } from "./ChallengeWorkspaceActionButton";
 import { ChallengeWorkspaceTabs } from "./ChallengeWorkspaceTabs";
 import { LanguageSelector } from "./LanguageSelector";
 import { OutputPanel } from "./OutputPanel";
 import { TestcasePanel } from "./TestcasePanel";
 
+const CodeEditorPanel = dynamic(
+  () => import("./CodeEditorPanel").then((module) => module.CodeEditorPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="challenge-code-block flex min-h-100 items-center justify-center text-sm text-(--app-text-faint)">
+        Loading editor…
+      </div>
+    ),
+  },
+);
+
 type Props = {
   code: string;
   customInput: string;
   executionStatus: ExecutionStatus;
   isBusy: boolean;
+  submitDisabled?: boolean;
+  submitLabel?: string;
   languages: ChallengeLanguage[];
   outputMessage: string;
   selectedLanguage: ChallengeLanguage;
@@ -37,6 +51,8 @@ export function ChallengeWorkspaceEditorPanel({
   customInput,
   executionStatus,
   isBusy,
+  submitDisabled = false,
+  submitLabel,
   languages,
   outputMessage,
   selectedLanguage,
@@ -70,7 +86,8 @@ export function ChallengeWorkspaceEditorPanel({
           />
           <ChallengeWorkspaceActionButton
             action="submit"
-            disabled={isBusy}
+            disabled={isBusy || submitDisabled}
+            label={submitLabel}
             onClick={() => onAction("submit")}
           />
         </div>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useViewerSession } from "@/entities/viewer";
 import { TournamentSchedule } from "@/entities/tournament/ui/TournamentSchedule";
 import { ContestRatingChange } from "@/entities/tournament/ui/ContestRatingChange";
-import { getTournamentStatusLabel } from "@/entities/tournament";
+import { getTournamentStatusLabel, formatContestPenalty } from "@/entities/tournament";
 import { LocalTimestamp } from "@/shared/ui/LocalTimestamp";
 import { Button } from "@/shared/ui/Button";
 import { useTournamentHistory } from "./model/useTournamentHistory";
@@ -63,12 +63,17 @@ function ParticipationHistory() {
                 </div>
               )}
               {(
-                [
-                  ["Played", item.played],
-                  ["Wins", item.wins],
-                  ["Draws", item.draws],
-                  ["Points", item.points],
-                ] as const
+                (item.format === "shared_problem_set"
+                  ? [
+                      ["Solved", item.solved ?? "—"],
+                      ["Penalty", formatContestPenalty(item.penaltySeconds)],
+                    ]
+                  : [
+                      ["Played", item.played],
+                      ["Wins", item.wins],
+                      ["Draws", item.draws],
+                      ["Points", item.points],
+                    ]) as [string, string | number][]
               ).map(([label, count]) => (
                 <div key={label}>
                   <dt className="text-(--app-text-soft)">{label}</dt>
