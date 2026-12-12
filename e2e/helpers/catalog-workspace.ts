@@ -72,7 +72,11 @@ export async function verifyCatalogWorkspace(
       verdict === "accepted" ? palindromeSolution : runtime.invalidSource;
     await editor.click();
     await page.keyboard.press("ControlOrMeta+A");
-    await page.keyboard.insertText(sourceCode);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: new URL(page.url()).origin,
+    });
+    await page.evaluate((source) => navigator.clipboard.writeText(source), sourceCode);
+    await page.keyboard.press("ControlOrMeta+V");
 
     for (const action of ["run", "submit"] as const) {
       await test.step(`${action}: ${verdict}`, async () => {
