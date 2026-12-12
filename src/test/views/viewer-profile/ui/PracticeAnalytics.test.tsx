@@ -137,6 +137,7 @@ describe("profile practice analytics", () => {
       expect(screen.getAllByRole("link", { name: "Mirror Log" })).toHaveLength(3),
     );
     expect(getPracticeSubmissions).toHaveBeenLastCalledWith(
+      "owner",
       "opaque-next",
       expect.any(AbortSignal),
     );
@@ -159,7 +160,7 @@ describe("profile practice analytics", () => {
       expect(screen.getAllByRole("link", { name: "Mirror Log" })).toHaveLength(3),
     );
     expect(
-      vi.mocked(getPracticeSubmissions).mock.calls.map(([cursor]) => cursor),
+      vi.mocked(getPracticeSubmissions).mock.calls.map(([, cursor]) => cursor),
     ).toEqual([undefined, "next", "next"]);
   });
 
@@ -219,8 +220,8 @@ describe("profile practice analytics", () => {
     vi.mocked(getPracticeSummary).mockReturnValue(summary.promise);
     vi.mocked(getPracticeSubmissions).mockReturnValue(history.promise);
     const { rerender } = render(<PracticeAnalytics profileId="owner" />);
-    const summarySignal = vi.mocked(getPracticeSummary).mock.calls[0][0]!;
-    const historySignal = vi.mocked(getPracticeSubmissions).mock.calls[0][1]!;
+    const summarySignal = vi.mocked(getPracticeSummary).mock.calls[0][1]!;
+    const historySignal = vi.mocked(getPracticeSubmissions).mock.calls[0][2]!;
     vi.mocked(useViewerSession).mockReturnValue({
       ...useViewerSession(),
       viewer: createViewerFixture("other"),

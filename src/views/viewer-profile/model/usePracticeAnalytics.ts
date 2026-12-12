@@ -7,7 +7,7 @@ import { isManagementAccessError, managementErrorMessage } from "@/shared/api/ma
 
 type Resource<T> = { data: T | null; loading: boolean; error: string };
 
-export function usePracticeAnalytics() {
+export function usePracticeAnalytics(profileId: string) {
   const [summary, setSummary] = useState<Resource<PracticeSummary>>({
     data: null,
     loading: true,
@@ -40,7 +40,7 @@ export function usePracticeAnalytics() {
     summaryRequest.current = controller;
     setSummary((current) => ({ ...current, loading: true, error: "" }));
     try {
-      const data = await getPracticeSummary(controller.signal);
+      const data = await getPracticeSummary(profileId, controller.signal);
       if (!controller.signal.aborted) setSummary({ data, loading: false, error: "" });
     } catch (error) {
       if (!controller.signal.aborted && !rejectAccess(error))
@@ -52,7 +52,7 @@ export function usePracticeAnalytics() {
     } finally {
       if (summaryRequest.current === controller) summaryRequest.current = null;
     }
-  }, [rejectAccess]);
+  }, [profileId, rejectAccess]);
 
   const loadHistory = useCallback(
     async (cursor?: string) => {
@@ -61,7 +61,7 @@ export function usePracticeAnalytics() {
       historyRequest.current = controller;
       setHistory((current) => ({ ...current, loading: true, error: "" }));
       try {
-        const next = await getPracticeSubmissions(cursor, controller.signal);
+        const next = await getPracticeSubmissions(profileId, cursor, controller.signal);
         if (controller.signal.aborted) return;
         setHistory((current) => {
           const previous = cursor ? (current.data?.items ?? []) : [];
@@ -89,7 +89,7 @@ export function usePracticeAnalytics() {
         if (historyRequest.current === controller) historyRequest.current = null;
       }
     },
-    [rejectAccess],
+    [profileId, rejectAccess],
   );
 
   useEffect(() => {

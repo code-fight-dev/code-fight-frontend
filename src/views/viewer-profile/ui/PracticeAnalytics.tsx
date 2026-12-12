@@ -7,9 +7,9 @@ import { ProfileSection } from "./ProfileSection";
 import { PracticeSummary } from "./practice/PracticeSummary";
 import { PracticeSubmissionHistory } from "./practice/PracticeSubmissionHistory";
 
-function PracticeAnalyticsContent() {
+function PracticeAnalyticsContent({ profileId }: { profileId: string }) {
   const { summary, history, accessError, retrySummary, loadMore } =
-    usePracticeAnalytics();
+    usePracticeAnalytics(profileId);
   return (
     <ProfileSection
       title="Practice analytics"
@@ -92,5 +92,5 @@ function PracticeAnalyticsContent() {
 export function PracticeAnalytics({ profileId }: { profileId: string }) {
   const { viewer, isLoading, isSigningOut } = useViewerSession();
   if (isLoading || isSigningOut || viewer?.id !== profileId) return null;
-  return <PracticeAnalyticsContent key={viewer.id} />;
+  return <PracticeAnalyticsContent key={viewer.id} profileId={profileId} />;
 }

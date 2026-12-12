@@ -103,7 +103,7 @@ test("Compose profile on mobile: authoritative totals, retry, cursor pages and l
     await route.fulfill(
       !summaryHealthy
         ? { status: 503, json: { error: "Temporarily unavailable" } }
-        : { json: summary },
+        : { json: { ...summary, ownerId: owner.id } },
     );
   });
   await page.route("**/api/practice/submissions?*", async (route) => {
@@ -111,13 +111,13 @@ test("Compose profile on mobile: authoritative totals, retry, cursor pages and l
     cursors.push(cursor);
     if (!cursor)
       return route.fulfill({
-        json: { items: items.slice(0, 2), nextCursor: "opaque-next" },
+        json: { ownerId: owner.id, items: items.slice(0, 2), nextCursor: "opaque-next" },
       });
     nextAttempts++;
     await route.fulfill(
       nextAttempts === 1
         ? { status: 503, json: { error: "Try later" } }
-        : { json: { items: items.slice(2) } },
+        : { json: { ownerId: owner.id, items: items.slice(2) } },
     );
   });
   await page.goto(`/u/${owner.username}`);

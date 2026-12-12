@@ -9,8 +9,10 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function respond(body: unknown, status = 200) {
-  const fetch = vi.fn().mockResolvedValue(Response.json(body, { status }));
+function respond(body: Record<string, unknown>, status = 200) {
+  const fetch = vi
+    .fn()
+    .mockResolvedValue(Response.json({ ownerId: "owner", ...body }, { status }));
   vi.stubGlobal("fetch", fetch);
   return fetch;
 }
@@ -20,7 +22,10 @@ describe("private practice API contract", () => {
     const { summary } = createRepeatedPracticeFixture();
     const fetch = respond(summary);
     const controller = new AbortController();
-    expect(await getPracticeSummary(controller.signal)).toEqual(summary);
+    expect(await getPracticeSummary("owner", controller.signal)).toEqual({
+      ...summary,
+      ownerId: "owner",
+    });
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining("/api/practice/summary"),
       expect.objectContaining({
@@ -31,10 +36,22 @@ describe("private practice API contract", () => {
     );
   });
 
+  it.each(["other", undefined])(
+    "rejects a changed or missing owner (%s) before appending a page",
+    async (ownerId) => {
+      respond({ ...createPracticeSummaryFixture(), ownerId });
+      await expect(getPracticeSummary("owner")).rejects.toMatchObject({ status: 403 });
+      respond({ items: [createPracticeSubmissionFixture()], ownerId });
+      await expect(getPracticeSubmissions("owner", "next")).rejects.toMatchObject({
+        status: 403,
+      });
+    },
+  );
+
   it("accepts an empty practice summary", async () => {
     const summary = createPracticeSummaryFixture();
     respond(summary);
-    expect(await getPracticeSummary()).toEqual(summary);
+    expect(await getPracticeSummary("owner")).toEqual({ ...summary, ownerId: "owner" });
   });
 
   it("sends an opaque cursor and fixed limit without a profile/user parameter", async () => {
@@ -43,7 +60,10 @@ describe("private practice API contract", () => {
       nextCursor: "next-page",
     };
     const fetch = respond(page);
-    expect(await getPracticeSubmissions("opaque+/cursor=")).toEqual(page);
+    expect(await getPracticeSubmissions("owner", "opaque+/cursor=")).toEqual({
+      ...page,
+      ownerId: "owner",
+    });
     const url = new URL(fetch.mock.calls[0][0]);
     expect(url.pathname).toBe("/api/practice/submissions");
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -54,18 +74,23 @@ describe("private practice API contract", () => {
 
   it("accepts the final empty history page", async () => {
     respond({ items: [] });
-    expect(await getPracticeSubmissions()).toEqual({ items: [] });
+    expect(await getPracticeSubmissions("owner")).toEqual({
+      items: [],
+      ownerId: "owner",
+    });
   });
 
   it.each([401, 403])(
     "preserves access failure %s for both endpoints",
     async (status) => {
       respond({ error: { message: "Access denied" } }, status);
-      await expect(getPracticeSummary()).rejects.toMatchObject({
+      await expect(getPracticeSummary("owner")).rejects.toMatchObject({
         name: "ManagementError",
         status,
       });
-      await expect(getPracticeSubmissions()).rejects.toBeInstanceOf(ManagementError);
+      await expect(getPracticeSubmissions("owner")).rejects.toBeInstanceOf(
+        ManagementError,
+      );
     },
   );
 
@@ -90,7 +115,7 @@ describe("private practice API contract", () => {
     },
   ])("rejects malformed summary values: %j", async (invalid) => {
     respond({ ...createPracticeSummaryFixture(), ...invalid });
-    await expect(getPracticeSummary()).rejects.toThrow(
+    await expect(getPracticeSummary("owner")).rejects.toThrow(
       "Invalid practice summary response",
     );
   });
@@ -99,7 +124,7 @@ describe("private practice API contract", () => {
     "rejects malformed history entries: %j",
     async (invalid) => {
       respond({ items: [{ ...createPracticeSubmissionFixture(), ...invalid }] });
-      await expect(getPracticeSubmissions()).rejects.toThrow(
+      await expect(getPracticeSubmissions("owner")).rejects.toThrow(
         "Invalid practice submissions response",
       );
     },
@@ -107,7 +132,7 @@ describe("private practice API contract", () => {
 
   it("rejects an invalid cursor response", async () => {
     respond({ items: [], nextCursor: 3 });
-    await expect(getPracticeSubmissions()).rejects.toThrow(
+    await expect(getPracticeSubmissions("owner")).rejects.toThrow(
       "Invalid practice submissions response",
     );
   });
