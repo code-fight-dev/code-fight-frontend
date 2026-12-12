@@ -831,7 +831,7 @@ test("practice Monaco run and submit stay independent of replay recording", asyn
   const replayRequests: string[] = [];
   const errors: string[] = [];
   page.on("request", (request) => {
-    if (/\/replay\/(session|events|snapshots)$/.test(request.url()))
+    if (/\/replay\/(session|events|snapshots)$/.test(new URL(request.url()).pathname))
       replayRequests.push(request.url());
   });
   page.on("pageerror", (error) => errors.push(error.message));
