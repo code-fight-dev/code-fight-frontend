@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: code-fight-dev/code-fight-backend
-          ref: 74cf8258a32d8b611496456be903f9d31195d466
+          ref: 329323d19b018f364490d5cf31f3b05224f907d1
           path: code-fight-backend
           persist-credentials: false
       - uses: actions/checkout@v4
