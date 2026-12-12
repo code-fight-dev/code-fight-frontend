@@ -1,58 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   changeTournamentStatus,
-  getTournamentBoard,
   joinTournament,
   scheduleTournamentMatch,
-  type TournamentBoard,
+  getTournamentStatusLabel,
 } from "@/entities/tournament";
+import { startMatch } from "@/entities/match/client";
 import { useViewerSession } from "@/entities/viewer";
-import { managementErrorMessage } from "@/shared/api/management";
+import { TournamentSchedule } from "@/entities/tournament/ui/TournamentSchedule";
 import { Button } from "@/shared/ui/Button";
+import { ManagementError } from "@/shared/api/management";
+import { useTournamentBoard } from "./model/useTournamentBoard";
+import { TournamentStandings } from "./ui/TournamentStandings";
+import { TournamentFixtures } from "./ui/TournamentFixtures";
 
 export function TournamentBoardView({ id }: { id: string }) {
   const { viewer, isLoading } = useViewerSession();
-  const [board, setBoard] = useState<TournamentBoard | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getTournamentBoard(id, controller.signal)
-      .then((next) => {
-        if (!controller.signal.aborted) setBoard(next);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setError(managementErrorMessage(error));
-      });
-    return () => controller.abort();
-  }, [id, revision]);
-
-  async function act(action: () => Promise<unknown>) {
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-      setBoard(await getTournamentBoard(id));
-    } catch (error) {
-      setError(managementErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { board, error, busy, refresh, act } = useTournamentBoard(id);
+  const [confirmedMatches, setConfirmedMatches] = useState<string[]>([]);
+  const [rejectedRegistration, setRejectedRegistration] = useState<string | null>(null);
 
   if (!board)
-    return error ? <p role="alert">{error}</p> : <p role="status">Loading tournament…</p>;
+    return error ? (
+      <div role="alert">
+        {error}
+        <Button onClick={() => void refresh()}>Try again</Button>
+      </div>
+    ) : (
+      <p role="status">Loading tournament…</p>
+    );
 
   const { tournament, standings, fixtures } = board;
   const registered = standings.some((entry) => entry.userId === viewer?.id);
   const canManage =
     viewer?.role === "admin" ||
     (viewer?.role === "organizer" && viewer.id === tournament.ownerId);
+  const scheduled = tournament.startsAt !== null;
+  const registrationKey = JSON.stringify([
+    tournament.id,
+    viewer?.id,
+    tournament.configVersion,
+  ]);
+  const registrationRejected = rejectedRegistration === registrationKey;
 
   return (
     <div aria-busy={busy} className="grid gap-8">
@@ -61,16 +53,33 @@ export function TournamentBoardView({ id }: { id: string }) {
         {tournament.description && (
           <p className="mt-3 whitespace-pre-wrap">{tournament.description}</p>
         )}
-        <p className="mt-3 capitalize">
-          {tournament.status === "published" ? "Registration open" : tournament.status}
-        </p>
+        <p className="mt-3">{getTournamentStatusLabel(tournament.status, scheduled)}</p>
+        <TournamentSchedule schedule={tournament} />
       </header>
       <div className="flex flex-wrap items-center gap-3">
+        {registered && <span>Registered</span>}
         {tournament.status === "published" &&
-          (registered ? (
-            <span>Registered</span>
-          ) : viewer ? (
-            <Button disabled={busy} onClick={() => void act(() => joinTournament(id))}>
+          !registered &&
+          (viewer ? (
+            <Button
+              disabled={busy || registrationRejected}
+              onClick={() =>
+                void act(async (signal) => {
+                  try {
+                    await joinTournament(id, signal);
+                  } catch (error) {
+                    if (
+                      !signal.aborted &&
+                      error instanceof ManagementError &&
+                      error.status === 409
+                    ) {
+                      setRejectedRegistration(registrationKey);
+                    }
+                    throw error;
+                  }
+                })
+              }
+            >
               Join tournament
             </Button>
           ) : (
@@ -80,7 +89,10 @@ export function TournamentBoardView({ id }: { id: string }) {
               </Link>
             )
           ))}
-        {canManage && tournament.status === "published" && (
+        {tournament.status === "published" && !registered && registrationRejected && (
+          <span>Registration unavailable</span>
+        )}
+        {canManage && !scheduled && tournament.status === "published" && (
           <Button
             disabled={busy || standings.length < 2}
             onClick={() =>
@@ -92,7 +104,7 @@ export function TournamentBoardView({ id }: { id: string }) {
             Close registration and start
           </Button>
         )}
-        {canManage && tournament.status === "running" && (
+        {canManage && !scheduled && tournament.status === "running" && (
           <Button
             disabled={busy || fixtures.some((fixture) => fixture.status !== "finished")}
             onClick={() =>
@@ -104,91 +116,32 @@ export function TournamentBoardView({ id }: { id: string }) {
             Finalize tournament
           </Button>
         )}
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => {
-            setError("");
-            setRevision((value) => value + 1);
-          }}
-        >
+        <Button variant="secondary" disabled={busy} onClick={() => void refresh()}>
           Refresh results
         </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
-      <section className="app-surface overflow-x-auto rounded-2xl p-5">
-        <h2 className="mb-4 text-xl font-semibold">Standings</h2>
-        {standings.length === 0 ? (
-          <p>No players have registered.</p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr>
-                <th>Player</th>
-                <th>Played</th>
-                <th>Wins</th>
-                <th>Draws</th>
-                <th>Points</th>
-              </tr>
-            </thead>
-            <tbody>
-              {standings.map((entry) => (
-                <tr
-                  key={entry.userId}
-                  className="border-t border-(--app-control-secondary-border)"
-                >
-                  <th scope="row" className="py-2 font-medium">
-                    {entry.username}
-                  </th>
-                  <td>{entry.played}</td>
-                  <td>{entry.wins}</td>
-                  <td>{entry.draws}</td>
-                  <td>{entry.points}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-      {fixtures.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-xl font-semibold">Matches</h2>
-          <ul className="grid gap-3">
-            {fixtures.map((fixture) => (
-              <li
-                key={fixture.id}
-                className="app-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4"
-              >
-                <span>
-                  {fixture.player1} vs {fixture.player2}{" "}
-                  <span className="ml-2 text-sm capitalize">{fixture.status}</span>
-                </span>
-                {fixture.matchId &&
-                  (viewer?.username === fixture.player1 ||
-                    viewer?.username === fixture.player2) &&
-                  (fixture.status === "pending" || fixture.status === "running") && (
-                    <Link href={"/arena/match/" + fixture.matchId} className="underline">
-                      Open match
-                    </Link>
-                  )}
-                {canManage &&
-                  tournament.status === "running" &&
-                  (fixture.status === "unscheduled" ||
-                    fixture.status === "cancelled") && (
-                    <Button
-                      disabled={busy}
-                      onClick={() =>
-                        void act(() => scheduleTournamentMatch(id, fixture.id))
-                      }
-                    >
-                      Schedule match
-                    </Button>
-                  )}
-              </li>
-            ))}
-          </ul>
-        </section>
+      {scheduled && tournament.status !== "completed" && (
+        <p className="text-sm text-(--app-text-soft)">
+          This tournament starts and ends automatically.
+        </p>
       )}
+      {error && <p role="alert">{error}</p>}
+      <TournamentStandings standings={standings} />
+      <TournamentFixtures
+        fixtures={fixtures}
+        status={tournament.status}
+        username={viewer?.username}
+        canManage={canManage}
+        busy={busy}
+        confirmedMatches={confirmedMatches}
+        onSchedule={(fixtureId) => void act(() => scheduleTournamentMatch(id, fixtureId))}
+        onReady={(matchId) =>
+          void act(async (signal) => {
+            await startMatch(matchId);
+            if (!signal.aborted) setConfirmedMatches((current) => [...current, matchId]);
+          })
+        }
+      />
     </div>
   );
 }

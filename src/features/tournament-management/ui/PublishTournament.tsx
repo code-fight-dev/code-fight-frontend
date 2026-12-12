@@ -5,6 +5,8 @@ import { useState } from "react";
 import { changeTournamentStatus, type TournamentDraft } from "@/entities/tournament";
 import { managementErrorMessage } from "@/shared/api/management";
 import { Button } from "@/shared/ui/Button";
+import { buildTournamentSchedule, EMPTY_SCHEDULE } from "../model/schedule";
+import { TournamentScheduleFields } from "./TournamentScheduleFields";
 
 export function PublishTournament({
   draft,
@@ -19,12 +21,20 @@ export function PublishTournament({
   const [taskSlug, setTaskSlug] = useState("");
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
+  const [scheduled, setScheduled] = useState(false);
+  const [schedule, setSchedule] = useState(EMPTY_SCHEDULE);
 
   async function publish() {
     setPublishing(true);
     setError("");
     try {
-      await changeTournamentStatus(draft.id, "published", draft.configVersion, taskSlug);
+      await changeTournamentStatus(
+        draft.id,
+        "published",
+        draft.configVersion,
+        taskSlug,
+        scheduled ? buildTournamentSchedule(schedule) : undefined,
+      );
       router.push("/tournaments/" + draft.id);
     } catch (error) {
       setError(managementErrorMessage(error));
@@ -51,6 +61,22 @@ export function PublishTournament({
           ))}
         </select>
       </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={scheduled}
+          disabled={disabled || publishing}
+          onChange={(event) => setScheduled(event.target.checked)}
+        />
+        Schedule automatic start and end
+      </label>
+      {scheduled && (
+        <TournamentScheduleFields
+          values={schedule}
+          disabled={Boolean(disabled || publishing)}
+          onChange={setSchedule}
+        />
+      )}
       {error && <p role="alert">{error}</p>}
       <Button
         type="button"
