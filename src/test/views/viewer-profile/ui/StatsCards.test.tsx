@@ -26,7 +26,7 @@ describe("views/viewer-profile/ui/StatsCards", () => {
   it("renders formatted stat cards with value and meta information", () => {
     const { container } = render(<StatsCards stats={createStats()} />);
 
-    expect(screen.getByText("Current Elo")).toBeInTheDocument();
+    expect(screen.getByText("Duel rating")).toBeInTheDocument();
     expect(screen.getByText("1,532")).toBeInTheDocument();
     expect(screen.getByText("Rated Winrate")).toBeInTheDocument();
     expect(screen.getByText("62.5%")).toBeInTheDocument();

@@ -80,6 +80,7 @@ describe("widgets/header/model", () => {
   });
 
   it("defines stable header navigation links", () => {
+    // Then
     expect(HEADER_NAV).toEqual([
       { label: "Arena", href: "/arena" },
       { label: "Tournaments", href: "/tournaments" },
@@ -90,6 +91,7 @@ describe("widgets/header/model", () => {
   });
 
   it("syncs readiness and scroll-driven elevated styles when motion is enabled", () => {
+    // Given
     setScrollY(160);
 
     const { result } = renderHook(() => useHeaderState());
@@ -100,8 +102,10 @@ describe("widgets/header/model", () => {
       "translateX(-120px) rotate(8deg)",
     );
 
+    // When
     runRaf(1);
 
+    // Then
     expect(result.current.isReady).toBe(true);
     expect(result.current.isElevated).toBe(true);
     expect(result.current.isMenuOpen).toBe(false);
@@ -118,7 +122,10 @@ describe("widgets/header/model", () => {
   });
 
   it("keeps zero progress styles under reduced motion and ignores redundant scroll RAF", () => {
+    // Given
     headerModelMocks.shouldReduceMotion.mockReturnValue(true);
+
+    // When
     setScrollY(320);
 
     const { result } = renderHook(() => useHeaderState());
@@ -126,10 +133,14 @@ describe("widgets/header/model", () => {
     act(() => {
       window.dispatchEvent(new Event("scroll"));
     });
+
+    // Then
     expect(window.requestAnimationFrame).toHaveBeenCalledTimes(1);
 
+    // When
     runRaf(1);
 
+    // Then
     expect(result.current.isReady).toBe(true);
     expect(result.current.isElevated).toBe(true);
     expect(result.current.surfaceStyles.leftGlowStyle.transform).toBe(
@@ -145,20 +156,28 @@ describe("widgets/header/model", () => {
   });
 
   it("schedules at most one pending scroll frame and updates progress after flush", () => {
+    // Given
     setScrollY(0);
     const { result } = renderHook(() => useHeaderState());
 
     runRaf(1);
+
     expect(result.current.isElevated).toBe(false);
 
+    // When
     setScrollY(320);
     act(() => {
       window.dispatchEvent(new Event("scroll"));
       window.dispatchEvent(new Event("scroll"));
     });
+
+    // Then
     expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2);
 
+    // When
     runRaf(2);
+
+    // Then
     expect(result.current.isElevated).toBe(true);
     expect(result.current.surfaceStyles.leftGlowStyle.transform).not.toContain(
       "translate(0px, 0px)",
@@ -167,22 +186,28 @@ describe("widgets/header/model", () => {
   });
 
   it("resets non-zero scroll progress to zero when reduced motion toggles on", () => {
+    // Given
     headerModelMocks.shouldReduceMotion.mockReturnValue(false);
+
+    // When
     setScrollY(320);
 
     const { result } = renderHook(() => useHeaderState());
     runRaf(1);
 
+    // Then
     expect(result.current.surfaceStyles.leftGlowStyle.transform).not.toContain(
       "translate(0px, 0px)",
     );
 
+    // When
     headerModelMocks.shouldReduceMotion.mockReturnValue(true);
     act(() => {
       window.dispatchEvent(new Event("scroll"));
     });
     runRaf(2);
 
+    // Then
     expect(result.current.surfaceStyles.leftGlowStyle.transform).toBe(
       "translate(0px, 0px) scale(1)",
     );
@@ -192,6 +217,7 @@ describe("widgets/header/model", () => {
   });
 
   it("handles menu open/close APIs, escape key and resize breakpoint cleanup", () => {
+    // Given
     const { result } = renderHook(() => useHeaderState());
     runRaf(1);
 
@@ -207,21 +233,30 @@ describe("widgets/header/model", () => {
     expect(document.documentElement.style.overflow).toBe("hidden");
     expect(document.body.style.overflow).toBe("hidden");
 
+    // When
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
     });
+
+    // Then
     expect(result.current.isMenuOpen).toBe(true);
 
+    // When
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
+
+    // Then
     expect(result.current.isMenuOpen).toBe(false);
     expect(document.documentElement.style.overflow).toBe("auto");
     expect(document.body.style.overflow).toBe("scroll");
 
+    // When
     act(() => {
       result.current.toggleMenu();
     });
+
+    // Then
     expect(result.current.isMenuOpen).toBe(true);
 
     Object.defineProperty(window, "innerWidth", {
@@ -229,9 +264,13 @@ describe("widgets/header/model", () => {
       writable: true,
       value: 900,
     });
+
+    // When
     act(() => {
       window.dispatchEvent(new Event("resize"));
     });
+
+    // Then
     expect(result.current.isMenuOpen).toBe(true);
 
     Object.defineProperty(window, "innerWidth", {
@@ -239,42 +278,73 @@ describe("widgets/header/model", () => {
       writable: true,
       value: 1024,
     });
+
+    // When
     act(() => {
       window.dispatchEvent(new Event("resize"));
     });
+
+    // Then
+    expect(result.current.isMenuOpen).toBe(true);
+
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: 1280,
+    });
+
+    // When
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    // Then
     expect(result.current.isMenuOpen).toBe(false);
 
+    // When
     act(() => {
       result.current.toggleMenu();
     });
+
+    // Then
     expect(result.current.isMenuOpen).toBe(true);
 
+    // When
     act(() => {
       result.current.closeMenu();
     });
+
+    // Then
     expect(result.current.isMenuOpen).toBe(false);
   });
 
   it("cancels pending frame on unmount and detaches listeners", () => {
+    // Given
     const removeEventListenerSpy = vi.spyOn(window, "removeEventListener");
 
+    // When
     const { unmount } = renderHook(() => useHeaderState());
 
+    // Then
     expect(window.requestAnimationFrame).toHaveBeenCalledTimes(1);
 
+    // When
     unmount();
 
+    // Then
     expect(window.cancelAnimationFrame).toHaveBeenCalledWith(1);
     expect(removeEventListenerSpy).toHaveBeenCalledWith("scroll", expect.any(Function));
     expect(removeEventListenerSpy).toHaveBeenCalledWith("resize", expect.any(Function));
   });
 
   it("does not cancel frame on unmount when no frame is pending", () => {
+    // When
     const { unmount } = renderHook(() => useHeaderState());
     runRaf(1);
 
     unmount();
 
+    // Then
     expect(window.cancelAnimationFrame).not.toHaveBeenCalled();
   });
 });

@@ -23,7 +23,7 @@ export function HeaderMobileOverlay({
   return (
     <div
       className={cn(
-        "fixed inset-0 overflow-hidden transition-[opacity,visibility] duration-300 lg:hidden",
+        "fixed inset-0 overflow-hidden transition-[opacity,visibility] duration-300 xl:hidden",
         isMenuOpen
           ? "pointer-events-auto visible opacity-100"
           : "pointer-events-none invisible opacity-0",

@@ -139,6 +139,44 @@ describe("challenge server api", () => {
     vi.restoreAllMocks();
   });
 
+  it.each([
+    {
+      language: "java",
+      version: "21",
+      starter: "public class Main { public static void main(String[] args) {} }",
+    },
+    {
+      language: "csharp",
+      version: "12.0",
+      starter:
+        "using System; class Program { static void Main() { Console.Write(42); } }",
+    },
+  ])(
+    "retains the advertised $language runtime and starter during server rendering",
+    async ({ language, version, starter }) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          jsonResponse({
+            task: createChallengeTaskPayload({
+              slug: "mirror-log",
+              kind: "algorithmic",
+              supportedLanguages: [language],
+              languageVersions: { [language]: version },
+              starterCodeByLanguage: { [language]: starter },
+            }),
+          }),
+        ),
+      );
+
+      expect(await getChallengeBySlug("mirror-log")).toMatchObject({
+        supportedLanguages: [language],
+        languageVersions: { [language]: version },
+        starterCodeByLanguage: { [language]: starter },
+      });
+    },
+  );
+
   describe("getChallenges", () => {
     it("throws when request fails", async () => {
       const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 500 }));

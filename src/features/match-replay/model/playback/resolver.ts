@@ -2,7 +2,11 @@ import { applyReplayTextChange, type ReplayParsedTimelineEvent } from "../protoc
 import type { MatchReplayCheckpoint, ReplayViewState } from "../types";
 import type { ReplaySnapshotPoint, ReplayTrack } from "./types";
 
-function findSnapshotIndexByTime(snapshots: ReplaySnapshotPoint[], targetTimeMs: number) {
+function findSnapshotIndexByTime(
+  snapshots: ReplaySnapshotPoint[],
+  targetTimeMs: number,
+  throughSeq = Infinity,
+) {
   if (snapshots.length === 0) {
     return -1;
   }
@@ -15,7 +19,10 @@ function findSnapshotIndexByTime(snapshots: ReplaySnapshotPoint[], targetTimeMs:
     const middle = Math.floor((left + right) / 2);
     const snapshot = snapshots[middle];
 
-    if (snapshot.tMs <= targetTimeMs) {
+    if (
+      snapshot.tMs < targetTimeMs ||
+      (snapshot.tMs === targetTimeMs && snapshot.seq <= throughSeq)
+    ) {
       best = middle;
       left = middle + 1;
       continue;
@@ -54,6 +61,7 @@ function findFirstEventIndexAfterTimelinePoint(
 function resolveCurrentCheckpointIndex(
   checkpoints: MatchReplayCheckpoint[],
   tMs: number,
+  throughSeq: number,
 ) {
   if (checkpoints.length === 0) {
     return -1;
@@ -67,7 +75,10 @@ function resolveCurrentCheckpointIndex(
     const middle = Math.floor((left + right) / 2);
     const checkpoint = checkpoints[middle];
 
-    if (checkpoint.tMs <= tMs) {
+    if (
+      checkpoint.tMs < tMs ||
+      (checkpoint.tMs === tMs && (checkpoint.seq ?? -Infinity) <= throughSeq)
+    ) {
       best = middle;
       left = middle + 1;
       continue;
@@ -82,9 +93,14 @@ function resolveCurrentCheckpointIndex(
 export function resolveViewStateAtTime(
   track: ReplayTrack,
   targetTimeMs: number,
+  throughSeq = Infinity,
 ): ReplayViewState {
   const clampedTimeMs = Math.min(Math.max(targetTimeMs, 0), track.durationMs);
-  const snapshotIndex = findSnapshotIndexByTime(track.snapshots, clampedTimeMs);
+  const snapshotIndex = findSnapshotIndexByTime(
+    track.snapshots,
+    clampedTimeMs,
+    throughSeq,
+  );
 
   let language = track.initialLanguage;
   let sourceCode = track.initialSourceCode;
@@ -106,7 +122,10 @@ export function resolveViewStateAtTime(
 
   for (let index = startEventIndex; index < track.events.length; index++) {
     const event = track.events[index];
-    if (event.tMs > clampedTimeMs) {
+    if (
+      event.tMs > clampedTimeMs ||
+      (event.tMs === clampedTimeMs && event.seq > throughSeq)
+    ) {
       break;
     }
 
@@ -129,7 +148,11 @@ export function resolveViewStateAtTime(
     }
   }
 
-  const checkpointIndex = resolveCurrentCheckpointIndex(track.checkpoints, clampedTimeMs);
+  const checkpointIndex = resolveCurrentCheckpointIndex(
+    track.checkpoints,
+    clampedTimeMs,
+    throughSeq,
+  );
   const currentCheckpoint =
     checkpointIndex >= 0 ? track.checkpoints[checkpointIndex] : undefined;
 

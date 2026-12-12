@@ -100,7 +100,7 @@ function parseReplayTimelineSnapshot(value: unknown): MatchReplayTimelineSnapsho
   };
 }
 
-function parseReplayTimeline(value: unknown): MatchReplayTimeline | null {
+export function parseReplayTimeline(value: unknown): MatchReplayTimeline | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -169,6 +169,7 @@ export function parseMatchReplayFromSnakeCase(value: unknown): MatchReplay | nul
 
   return {
     permissions,
+    ...(value.recording_version === 2 ? { recordingVersion: 2 } : {}),
     match,
     players,
     timeline,

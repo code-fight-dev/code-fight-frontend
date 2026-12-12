@@ -34,7 +34,7 @@ export function EloHistoryChart({ points, accentColor }: Props) {
 
   return (
     <ProfileSection
-      title="Elo History"
+      title="Duel rating history"
       description="Daily Elo changes are grouped into clean time buckets for each selected range."
       actions={
         <div className="flex flex-wrap gap-2">

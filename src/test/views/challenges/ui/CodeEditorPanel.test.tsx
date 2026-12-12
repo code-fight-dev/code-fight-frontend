@@ -67,7 +67,12 @@ function getLastEditorProps() {
     value: string;
     theme: string;
     beforeMount: (monacoInstance: unknown) => void;
-    onChange: (value?: string) => void;
+    onChange: (
+      value: string | undefined,
+      event: {
+        changes: Array<{ rangeOffset: number; rangeLength: number; text: string }>;
+      },
+    ) => void;
     options: Record<string, unknown>;
   };
 }
@@ -173,10 +178,11 @@ describe("views/challenges/ui/CodeEditorPanel", () => {
     expect(codeEditorMocks.setTheme).toHaveBeenCalledTimes(1);
 
     const editorProps = getLastEditorProps();
-    editorProps.onChange("next");
-    editorProps.onChange(undefined);
-    expect(onChange).toHaveBeenNthCalledWith(1, "next");
-    expect(onChange).toHaveBeenNthCalledWith(2, "");
+    const changes = [{ rangeOffset: 0, rangeLength: 11, text: "next" }];
+    editorProps.onChange("next", { changes });
+    editorProps.onChange(undefined, { changes: [] });
+    expect(onChange).toHaveBeenNthCalledWith(1, "next", changes);
+    expect(onChange).toHaveBeenNthCalledWith(2, "", []);
 
     codeEditorMocks.getCurrentAppTheme.mockReturnValue("light");
 

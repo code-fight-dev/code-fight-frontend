@@ -7,10 +7,11 @@ import { Select, type SelectOption } from "@/shared/ui/Select";
 type Props = {
   languages: ChallengeLanguage[];
   value: ChallengeLanguage;
+  disabled?: boolean;
   onChange: (language: ChallengeLanguage) => void;
 };
 
-export function LanguageSelector({ languages, value, onChange }: Props) {
+export function LanguageSelector({ languages, value, onChange, disabled }: Props) {
   const languageOptions: SelectOption<ChallengeLanguage>[] = languages.map(
     (language) => ({
       value: language,
@@ -23,6 +24,7 @@ export function LanguageSelector({ languages, value, onChange }: Props) {
       <span className="text-[12px] font-semibold text-(--app-text-faint)">Language</span>
       <Select
         aria-label="Language"
+        disabled={disabled}
         value={value}
         options={languageOptions}
         onValueChange={onChange}

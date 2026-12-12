@@ -13,6 +13,7 @@ export function buildReplayPlaybackState(
   return {
     durationMs: track.durationMs,
     checkpoints: track.checkpoints,
-    resolveAtTime: (targetTimeMs: number) => resolveViewStateAtTime(track, targetTimeMs),
+    resolveAtTime: (targetTimeMs: number, seq?: number) =>
+      resolveViewStateAtTime(track, targetTimeMs, seq),
   };
 }

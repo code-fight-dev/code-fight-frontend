@@ -10,15 +10,23 @@ import { usePreferences } from "@/features/preferences/ui/PreferencesProvider";
 import { ConfiguredMonacoEditor } from "./code-editor/ConfiguredMonacoEditor";
 import { MonacoLoadingView } from "./code-editor/MonacoLoadingView";
 import { ensureMonacoConfigured } from "./code-editor/ensureMonacoConfigured";
+import type { EditorChange } from "@/features/match-replay/model/capture/recorder";
 
 type Props = {
   language: string;
   value: string;
   fileName: string;
-  onChange: (value: string) => void;
+  onChange: (value: string, changes?: readonly EditorChange[]) => void;
+  readOnly?: boolean;
 };
 
-export function ArenaCodeEditorPanel({ language, value, fileName, onChange }: Props) {
+export function ArenaCodeEditorPanel({
+  language,
+  value,
+  fileName,
+  onChange,
+  readOnly,
+}: Props) {
   const { preferences } = usePreferences();
   const [isMonacoConfigured, setIsMonacoConfigured] = useState(false);
   const [appTheme, setAppTheme] = useState<"dark" | "light">(() => getCurrentAppTheme());
@@ -88,7 +96,10 @@ export function ArenaCodeEditorPanel({ language, value, fileName, onChange }: Pr
             language={language}
             value={value}
             editorTheme={editorTheme}
-            editorOptions={editorOptions}
+            editorOptions={{
+              ...editorOptions,
+              ...(readOnly === undefined ? {} : { readOnly }),
+            }}
             onChange={onChange}
           />
         ) : (

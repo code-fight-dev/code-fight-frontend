@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import type { ChallengeLanguage, ChallengeTestCase } from "@/entities/challenge";
 import { PROGRAMMING_LANGUAGE_BY_ID } from "@/entities/challenge";
 import type {
@@ -8,35 +9,55 @@ import type {
   WorkspaceTab,
   ChallengeWorkspaceAction,
 } from "../model/workspace";
-import { CodeEditorPanel } from "./CodeEditorPanel";
 import { ChallengeWorkspaceActionButton } from "./ChallengeWorkspaceActionButton";
 import { ChallengeWorkspaceTabs } from "./ChallengeWorkspaceTabs";
 import { LanguageSelector } from "./LanguageSelector";
 import { OutputPanel } from "./OutputPanel";
 import { TestcasePanel } from "./TestcasePanel";
+import type { EditorChange } from "@/features/match-replay/model/capture/recorder";
+
+const CodeEditorPanel = dynamic(
+  () => import("./CodeEditorPanel").then((module) => module.CodeEditorPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="challenge-code-block flex min-h-100 items-center justify-center text-sm text-(--app-text-faint)">
+        Loading editor…
+      </div>
+    ),
+  },
+);
 
 type Props = {
+  id?: string;
   code: string;
   customInput: string;
   executionStatus: ExecutionStatus;
   isBusy: boolean;
+  readOnly?: boolean;
+  submitDisabled?: boolean;
+  submitLabel?: string;
   languages: ChallengeLanguage[];
   outputMessage: string;
   selectedLanguage: ChallengeLanguage;
   testCases: ChallengeTestCase[];
   workspaceTab: WorkspaceTab;
   onAction: (action: ChallengeWorkspaceAction) => void;
-  onCodeChange: (value: string) => void;
+  onCodeChange: (value: string, changes?: readonly EditorChange[]) => void;
   onCustomInputChange: (value: string) => void;
   onLanguageChange: (language: ChallengeLanguage) => void;
   onWorkspaceTabChange: (tab: WorkspaceTab) => void;
 };
 
 export function ChallengeWorkspaceEditorPanel({
+  id,
   code,
   customInput,
   executionStatus,
   isBusy,
+  readOnly,
+  submitDisabled = false,
+  submitLabel,
   languages,
   outputMessage,
   selectedLanguage,
@@ -54,10 +75,14 @@ export function ChallengeWorkspaceEditorPanel({
     activeTestCaseIndex < testCases.length ? activeTestCaseIndex : 0;
 
   return (
-    <section className="challenge-panel flex min-h-136 flex-col overflow-hidden rounded-lg">
+    <section
+      id={id}
+      className="challenge-panel flex min-h-136 min-w-0 scroll-mt-40 flex-col overflow-hidden rounded-lg"
+    >
       <div className="challenge-panel-header flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center sm:justify-between">
         <LanguageSelector
           languages={languages}
+          disabled={readOnly}
           value={selectedLanguage}
           onChange={onLanguageChange}
         />
@@ -70,7 +95,8 @@ export function ChallengeWorkspaceEditorPanel({
           />
           <ChallengeWorkspaceActionButton
             action="submit"
-            disabled={isBusy}
+            disabled={isBusy || submitDisabled}
+            label={submitLabel}
             onClick={() => onAction("submit")}
           />
         </div>
@@ -79,8 +105,11 @@ export function ChallengeWorkspaceEditorPanel({
       <CodeEditorPanel
         language={selectedLanguageMeta.monacoLanguage}
         value={code}
-        fileName={`solution.${selectedLanguageMeta.extension}`}
+        fileName={
+          selectedLanguageMeta.fileName ?? `solution.${selectedLanguageMeta.extension}`
+        }
         onChange={onCodeChange}
+        readOnly={readOnly}
       />
 
       <div className="border-t border-(--app-surface-soft-border) bg-(--app-option-bg) p-3 sm:p-4">
