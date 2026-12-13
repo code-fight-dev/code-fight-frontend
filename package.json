@@ -23,7 +23,10 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
-    "test:e2e:debug": "playwright test --debug"
+    "test:e2e:debug": "playwright test --debug",
+    "test:e2e:stack:up": "bun e2e/support/stack.ts up",
+    "test:e2e:stack:down": "bun e2e/support/stack.ts down",
+    "test:e2e:integration": "bun e2e/support/stack.ts test"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
