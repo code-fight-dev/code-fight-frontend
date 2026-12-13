@@ -22,6 +22,29 @@ async function mockTournaments(page: Page, viewer = createViewerFixture("viewer"
 }
 test.beforeEach(async ({ context }) => disableSpeculativePrefetch(context));
 
+for (const width of [390, 1440]) {
+  test(`featured card and search leave equal space around the filters at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockTournaments(page);
+    await page.goto("/tournaments");
+    const card = page
+      .getByRole("region", { name: "Featured tournament" })
+      .getByRole("article");
+    const categories = page.getByRole("group", { name: "Competition category" });
+    const search = page.getByRole("searchbox").locator("..");
+    await expect(card).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const [above, below] = await Promise.all([card.boundingBox(), search.boundingBox()]);
+    const buttons = await categories.boundingBox();
+    if (!above || !buttons || !below) throw new Error("Missing tournament controls");
+    const gap = buttons.y - (above.y + above.height);
+    expect(gap).toBeGreaterThanOrEqual(16);
+    expect(gap).toBeCloseTo(below.y - (buttons.y + buttons.height), 0);
+  });
+}
+
 test("featured tournament follows its category and is absent from completed results", async ({
   page,
 }) => {

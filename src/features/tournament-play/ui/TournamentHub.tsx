@@ -60,9 +60,9 @@ export function TournamentHub({
     setVisible(12);
   }
   return (
-    <div className="grid min-w-0 gap-8">
+    <div className="grid min-w-0">
       {featured && (
-        <section aria-label="Featured tournament">
+        <section aria-label="Featured tournament" className="mb-5">
           <p className="mb-3 inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-(--app-text-muted) uppercase">
             <Trophy aria-hidden="true" className="h-4 w-4 text-(--app-accent-text)" />
             {featured.status === "running" ? "Compete now" : "Up next"}
@@ -76,7 +76,7 @@ export function TournamentHub({
           />
         </section>
       )}
-      <section aria-label="Tournament catalog" className="min-w-0">
+      <section aria-label="Tournament catalog" className="min-w-0 not-last:mb-8">
         <div
           role="group"
           aria-label="Competition category"

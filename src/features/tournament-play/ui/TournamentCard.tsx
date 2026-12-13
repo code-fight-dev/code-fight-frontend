@@ -24,8 +24,8 @@ export function TournamentCard({
     <article
       aria-labelledby={titleId}
       className={cn(
-        "tournament-card flex h-full min-w-0 flex-col gap-4 rounded-2xl p-5 sm:p-6",
-        featured && "tournament-card-featured",
+        "tournament-card flex min-w-0 flex-col gap-4 rounded-2xl p-5 sm:p-6",
+        featured ? "tournament-card-featured" : "h-full",
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
