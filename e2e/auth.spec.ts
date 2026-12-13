@@ -1,16 +1,11 @@
-import {
-  credentials,
-  disablePrefetch,
-  expect,
-  integrationSuite,
-  test,
-} from "./support/fixtures";
+import { credentials, expect, integrationSuite, test } from "./support/fixtures";
+import { disableSpeculativePrefetch } from "./fixtures/compose-navigation";
 
 integrationSuite();
 test("register, sign out and sign in through the browser", async ({ page, context }) => {
   // Given
   const account = credentials("auth");
-  await disablePrefetch(context);
+  await disableSpeculativePrefetch(context);
   await page.goto("/signup");
 
   // When

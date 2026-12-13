@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { ChallengeLanguage } from "../../src/entities/challenge/model/types";
+import { disableSpeculativePrefetch, openAsPlayer } from "../fixtures/compose-navigation";
 
 type RuntimeScenario = {
   language: ChallengeLanguage;
@@ -29,9 +30,10 @@ export async function verifyCatalogWorkspace(
   expect(new URL(baseURL!).hostname).toBe(apiURL.hostname);
 
   const suffix = randomUUID().slice(0, 8);
+  const username = `${runtime.language}_${suffix}`;
   const signUp = await page.request.post(`${apiURL.origin}/auth/sign-up`, {
     data: {
-      username: `${runtime.language}_${suffix}`,
+      username,
       email: `${runtime.language}_${suffix}@example.com`,
       password: `Runtime-${randomUUID()}!42`,
     },
@@ -54,7 +56,8 @@ export async function verifyCatalogWorkspace(
   expect(starter).toContain(runtime.starterMarker);
   expect(starter).toContain('return "";');
 
-  await page.goto("/challenges/mirror-log");
+  await disableSpeculativePrefetch(page.context());
+  await openAsPlayer(page, "/challenges/mirror-log", username);
   await page.getByRole("button", { name: "Language", exact: true }).click();
   await page.getByRole("option", { name: runtime.label, exact: true }).click();
   await expect(page.getByText(runtime.fileName, { exact: true })).toBeVisible();

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
+import { openAsPlayer } from "./fixtures/compose-navigation";
 import { expect, integrationSuite, test } from "./support/fixtures";
 import { acceptedMirrorLog, writeSolution } from "./support/editor";
 
@@ -28,7 +29,7 @@ test("organizer publishes a round-robin, players join and play, and final standi
   const second = await players.create("cup-b");
   const slug = `e2e-${randomUUID()}`;
   const title = `E2E Round Robin ${slug}`;
-  await organizer.page.goto("/organizer/tournaments");
+  await openAsPlayer(organizer.page, "/organizer/tournaments", organizer.username);
 
   // When
   await organizer.page.getByLabel("Title", { exact: true }).fill(title);
@@ -59,7 +60,7 @@ test("organizer publishes a round-robin, players join and play, and final standi
 
   // When
   for (const player of [first, second]) {
-    await player.page.goto(boardURL);
+    await openAsPlayer(player.page, boardURL, player.username);
     await player.page
       .getByRole("button", { name: "Join tournament", exact: true })
       .click();

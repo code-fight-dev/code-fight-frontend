@@ -1,3 +1,4 @@
+import { openAsPlayer } from "./fixtures/compose-navigation";
 import { expect, integrationSuite, test } from "./support/fixtures";
 import { acceptedMirrorLog, wrongMirrorLog, writeSolution } from "./support/editor";
 
@@ -9,7 +10,7 @@ for (const [verdict, source] of [
   test(`practice submission receives ${verdict} from Judge`, async ({ players }) => {
     // Given
     const player = await players.create("practice");
-    await player.page.goto("/challenges/mirror-log");
+    await openAsPlayer(player.page, "/challenges/mirror-log", player.username);
     await expect(
       player.page.getByRole("heading", { name: "Mirror Log", exact: true }),
     ).toBeVisible();

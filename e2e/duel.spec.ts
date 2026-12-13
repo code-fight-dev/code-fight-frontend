@@ -1,23 +1,11 @@
 import type { Page } from "@playwright/test";
+import { openAsPlayer } from "./fixtures/compose-navigation";
 import { expect, integrationSuite, test } from "./support/fixtures";
 import { acceptedMirrorLog, writeSolution } from "./support/editor";
 
 async function openArena(page: Page, username: string) {
-  // SSR shares the one-minute /auth/me quota across browser contexts.
-  // Retry only the initial read if a signed-in player sees the guest page.
-  const guest = page.getByRole("link", { name: "Sign in to queue", exact: true });
+  await openAsPlayer(page, "/arena", username);
   const start = page.getByRole("button", { name: "Start matchmaking", exact: true });
-  await expect
-    .poll(
-      async () => {
-        await page.goto("/arena");
-        await expect(start.or(guest)).toBeVisible();
-        return guest.isVisible();
-      },
-      { intervals: [5000, 10000, 15000], timeout: 80000 },
-    )
-    .toBe(false);
-  await expect(page.getByRole("banner")).toContainText(username);
   await expect(start).toBeEnabled();
 }
 

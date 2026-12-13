@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { disableSpeculativePrefetch } from "./fixtures/compose-navigation";
+import { disableSpeculativePrefetch, openAsPlayer } from "./fixtures/compose-navigation";
 
 const api = process.env.PLAYWRIGHT_COMPOSE_API_URL;
 const organizerEmail = process.env.PLAYWRIGHT_TOURNAMENT_ORGANIZER_EMAIL;
@@ -827,7 +827,7 @@ test("practice Monaco run and submit stay independent of replay recording", asyn
   page,
 }) => {
   // Given
-  await actor(page.context());
+  const player = await actor(page.context());
   const replayRequests: string[] = [];
   const errors: string[] = [];
   page.on("request", (request) => {
@@ -837,7 +837,7 @@ test("practice Monaco run and submit stay independent of replay recording", asyn
   page.on("pageerror", (error) => errors.push(error.message));
 
   // When
-  expect((await page.goto("/challenges/mirror-log"))?.status()).toBe(200);
+  await openAsPlayer(page, "/challenges/mirror-log", player.username);
   await page.getByLabel("Language", { exact: true }).click();
   await page.getByRole("option", { name: "JavaScript", exact: true }).click();
   await replaceCode(
