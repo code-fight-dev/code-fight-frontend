@@ -178,7 +178,7 @@ export function NotificationBell() {
         <section
           id={regionId}
           aria-label="Notifications"
-          className="app-surface fixed top-20 right-3 z-20 w-[min(23rem,calc(100vw-1.5rem))] rounded-2xl border border-(--app-control-secondary-border) text-(--app-text-strong) shadow-xl sm:absolute sm:top-full sm:right-0 sm:mt-3"
+          className="app-popover fixed top-20 right-3 z-20 w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl text-(--app-text-strong) sm:absolute sm:top-full sm:right-0 sm:mt-3"
         >
           <div className="flex items-center justify-between gap-2 border-b border-(--app-control-secondary-border) p-4">
             <h2 className="font-semibold">Notifications</h2>
@@ -212,7 +212,7 @@ export function NotificationBell() {
               >
                 <Link
                   href={item.href}
-                  className="block space-y-1 p-4 hover:bg-blue-500/10"
+                  className="block space-y-1 p-4 hover:bg-blue-500/10 focus-visible:-outline-offset-2"
                   onClick={() => {
                     setOpen(false);
                     if (item.readAt === null) void markRead(item.id);
@@ -245,7 +245,7 @@ export function NotificationBell() {
           </ul>
           {page?.nextCursor && (
             <button
-              className="w-full p-3 text-sm underline"
+              className="w-full p-3 text-sm underline focus-visible:-outline-offset-2"
               disabled={busy}
               onClick={() => void refresh(page.nextCursor ?? undefined)}
             >
