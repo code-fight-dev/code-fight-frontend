@@ -1,5 +1,13 @@
 export { getCurrentViewer, signOutViewer } from "./api/session";
 export { getViewerProfile, updateViewerAvatar, updateViewerProfile } from "./api/profile";
+export { getPracticeSummary, getPracticeSubmissions } from "./api/practice";
+export type {
+  PracticeSummary,
+  PracticeTaskCounts,
+  PracticeLanguageCounts,
+  PracticeSubmission,
+  PracticeSubmissionPage,
+} from "./model/practice";
 export {
   getAvatarAlt,
   getProfileInitial,

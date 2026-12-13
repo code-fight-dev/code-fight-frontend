@@ -13,6 +13,7 @@ const viewerProfilePageMocks = vi.hoisted(() => ({
   RecentMatches: vi.fn(),
   RankProgression: vi.fn(),
   TopLanguages: vi.fn(),
+  PracticeAnalytics: vi.fn(),
 }));
 
 vi.mock("@/entities/viewer", async () => {
@@ -69,6 +70,13 @@ vi.mock("@/views/viewer-profile/ui/RankProgression", () => ({
   },
 }));
 
+vi.mock("@/views/viewer-profile/ui/PracticeAnalytics", () => ({
+  PracticeAnalytics: (props: Record<string, unknown>) => {
+    viewerProfilePageMocks.PracticeAnalytics(props);
+    return <div data-testid="practice-analytics">practice</div>;
+  },
+}));
+
 vi.mock("@/views/viewer-profile/ui/TopLanguages", () => ({
   TopLanguages: (props: Record<string, unknown>) => {
     viewerProfilePageMocks.TopLanguages(props);
@@ -107,6 +115,9 @@ describe("views/viewer-profile/ui/ViewerProfilePageView", () => {
     expect(screen.getByTestId("recent-matches")).toBeInTheDocument();
     expect(screen.getByTestId("rank-progression")).toBeInTheDocument();
     expect(screen.getByTestId("top-languages")).toBeInTheDocument();
+    expect(viewerProfilePageMocks.PracticeAnalytics).toHaveBeenCalledWith({
+      profileId: profile.id,
+    });
 
     expect(viewerProfilePageMocks.ProfileSummary).toHaveBeenCalledWith(
       expect.objectContaining({
