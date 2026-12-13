@@ -8,28 +8,32 @@ export default defineConfig({
 
   timeout: 30_000,
   expect: {
-    timeout: 5_000,
+    timeout: process.env.PLAYWRIGHT_COMPOSE_API_URL ? 15_000 : 5_000,
   },
 
   fullyParallel: true,
+  forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
 
-  reporter: [["html"], ["list"]],
+  reporter: [["html", { open: "never" }], ["list"]],
 
   use: {
     baseURL,
-    trace: "on-first-retry",
+    trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
 
-  webServer: {
-    command: `bun run dev -- --hostname 127.0.0.1 --port ${PORT}`,
-    url: baseURL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer:
+    process.env.PLAYWRIGHT_EXTERNAL_SERVER === "1"
+      ? undefined
+      : {
+          command: `bun run dev -- --hostname 127.0.0.1 --port ${PORT}`,
+          url: baseURL,
+          reuseExistingServer: !process.env.CI,
+          timeout: 120_000,
+        },
 
   projects: [
     {

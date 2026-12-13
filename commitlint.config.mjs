@@ -5,7 +5,7 @@ const config = {
     "type-enum": [
       2,
       "always",
-      ["feat", "fix", "docs", "style", "refactor", "test", "chore", "deps"],
+      ["feat", "fix", "docs", "style", "refactor", "test", "chore", "deps", "ci"],
     ],
     "subject-empty": [2, "never"],
     "type-case": [2, "always", "lower-case"],

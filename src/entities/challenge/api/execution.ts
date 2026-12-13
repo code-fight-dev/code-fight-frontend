@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/shared/config/api";
+import { ManagementError, managementRequest } from "@/shared/api/management";
 import {
   parseCodeRunFromSnakeCase,
   parseTaskSubmissionFromSnakeCase,
@@ -7,6 +8,7 @@ import { isRecord } from "../model/parsers/scalars";
 import type { ChallengeLanguage, CodeRun, TaskSubmission } from "../model/types";
 
 type BaseExecutionPayload = {
+  replay?: { action_id: string; t_ms: number; tournament_id?: string };
   language: ChallengeLanguage;
   languageVersion: string;
   sourceCode: string;
@@ -43,7 +45,12 @@ async function requestTaskSubmission(
   const body = await parseResponseBody(response);
 
   if (!response.ok) {
-    throw new Error(getErrorMessage(body, fallbackMessage));
+    throw new ManagementError(
+      getErrorMessage(body, fallbackMessage),
+      response.status,
+      undefined,
+      response.headers.get("X-Request-ID") ?? undefined,
+    );
   }
 
   const submission = parseTaskSubmissionFromSnakeCase(body);
@@ -63,7 +70,12 @@ async function requestCodeRun(
   const body = await parseResponseBody(response);
 
   if (!response.ok) {
-    throw new Error(getErrorMessage(body, fallbackMessage));
+    throw new ManagementError(
+      getErrorMessage(body, fallbackMessage),
+      response.status,
+      undefined,
+      response.headers.get("X-Request-ID") ?? undefined,
+    );
   }
 
   const codeRun = parseCodeRunFromSnakeCase(body);
@@ -96,11 +108,42 @@ export async function createTaskSubmission(
         language: payload.language,
         language_version: payload.languageVersion,
         source_code: payload.sourceCode,
+        ...(payload.replay ? { replay: payload.replay } : {}),
       }),
       signal,
     },
     "Failed to submit solution",
   );
+}
+
+export async function createContestSubmission(
+  tournamentId: string,
+  taskId: string,
+  payload: CreateTaskSubmissionPayload,
+  signal?: AbortSignal,
+): Promise<TaskSubmission> {
+  const body = await managementRequest(
+    `/tournaments/${encodeURIComponent(tournamentId)}/problems/${encodeURIComponent(taskId)}/submissions`,
+    {
+      method: "POST",
+      signal,
+      body: {
+        language: payload.language,
+        language_version: payload.languageVersion,
+        source_code: payload.sourceCode,
+        ...(payload.replay ? { replay: payload.replay } : {}),
+      },
+    },
+  );
+  const submission = parseTaskSubmissionFromSnakeCase(body);
+  if (
+    !submission ||
+    submission.tournamentId !== tournamentId ||
+    submission.taskId !== taskId ||
+    submission.matchId
+  )
+    throw new Error("Invalid contest submission response");
+  return submission;
 }
 
 export async function getSubmission(
@@ -148,6 +191,7 @@ export async function createTaskRun(
         language: payload.language,
         language_version: payload.languageVersion,
         source_code: payload.sourceCode,
+        ...(payload.replay ? { replay: payload.replay } : {}),
         ...(hasCustomInput
           ? {
               custom_test: {

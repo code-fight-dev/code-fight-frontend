@@ -81,6 +81,27 @@ function createSubmissionSummaryPayload(
 }
 
 describe("toTaskSubmissionSummary", () => {
+  it("retains contest and duel scope through both API parsers and summary conversion", () => {
+    const contest = parseTaskSubmissionFromSnakeCase(
+      createSnakeSubmissionPayload({ tournament_id: "contest-1" }),
+    )!;
+    expect(toTaskSubmissionSummary(contest)).toMatchObject({ tournamentId: "contest-1" });
+    expect(
+      parseTaskSubmissionFromCamelCase(
+        createCamelSubmissionPayload({ tournamentId: "contest-1" }),
+      )?.tournamentId,
+    ).toBe("contest-1");
+    expect(
+      parseTaskSubmissionSummaryFromCamelCase(
+        createSubmissionSummaryPayload({ tournamentId: "contest-1" }),
+      )?.tournamentId,
+    ).toBe("contest-1");
+    expect(
+      parseTaskSubmissionSummaryFromCamelCase(
+        createSubmissionSummaryPayload({ matchId: "duel-1" }),
+      )?.matchId,
+    ).toBe("duel-1");
+  });
   it("maps required submission fields to summary", () => {
     const summary = toTaskSubmissionSummary(createSubmissionInput());
 
