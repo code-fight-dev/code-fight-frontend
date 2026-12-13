@@ -4,6 +4,7 @@ import {
   createPracticeSummaryFixture,
   createRepeatedPracticeFixture,
 } from "../src/test/fixtures/practice";
+import { disableSpeculativePrefetch, openAsPlayer } from "./fixtures/compose-navigation";
 
 const api = process.env.PLAYWRIGHT_COMPOSE_API_URL;
 test.skip(!api, "Set PLAYWRIGHT_COMPOSE_API_URL to the local Compose Backend");
@@ -38,7 +39,8 @@ test("Compose: an owner without attempts sees empty analytics; other viewers can
   baseURL,
 }) => {
   const owner = await signUp(page, baseURL, "practice_empty");
-  await page.goto(`/u/${owner.username}`);
+  await disableSpeculativePrefetch(page.context());
+  await openAsPlayer(page, `/u/${owner.username}`, owner.username);
   await expect(
     page.getByRole("heading", { name: "Practice analytics", exact: true }),
   ).toBeVisible();
@@ -54,13 +56,16 @@ test("Compose: an owner without attempts sees empty analytics; other viewers can
       [other, true],
     ] as const) {
       const visitor = await context.newPage();
-      if (signedIn) await signUp(visitor, baseURL, "practice_guest");
+      await disableSpeculativePrefetch(context);
+      const account = signedIn ? await signUp(visitor, baseURL, "practice_guest") : null;
       let analyticsRequests = 0;
       visitor.on("request", (request) => {
         if (new URL(request.url()).pathname.startsWith("/api/practice/"))
           analyticsRequests++;
       });
-      await visitor.goto(`/u/${owner.username}`);
+      const path = `/u/${owner.username}`;
+      if (account) await openAsPlayer(visitor, path, account.username);
+      else await visitor.goto(path);
       await expect(
         visitor.getByRole("heading", { name: owner.username, exact: true }),
       ).toBeVisible();
@@ -85,12 +90,13 @@ test("a stale profile clears both panels when another tab switches accounts", as
   baseURL,
 }) => {
   const owner = await signUp(page, baseURL, "practice_a");
+  await disableSpeculativePrefetch(page.context());
   await page.route(
     "**/api/practice/summary",
     (route) => route.fulfill({ status: 503, json: { error: "Try again" } }),
     { times: 1 },
   );
-  await page.goto(`/u/${owner.username}`);
+  await openAsPlayer(page, `/u/${owner.username}`, owner.username);
   const retry = page.getByRole("button", { name: "Retry summary" });
   await expect(retry).toBeVisible();
   await expect(page.getByText("No practice submissions yet.")).toBeVisible();
