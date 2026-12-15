@@ -10,12 +10,18 @@ import type { LeaderboardEntry } from "@/entities/leaderboard";
 import { cn } from "@/shared/lib/cn";
 
 type Props = {
+  contest?: boolean;
   items: LeaderboardEntry[];
   focusedUserId: string | null;
   viewerUserId: string | null;
 };
 
-export function LeaderboardMobileRows({ items, focusedUserId, viewerUserId }: Props) {
+export function LeaderboardMobileRows({
+  items,
+  focusedUserId,
+  viewerUserId,
+  contest,
+}: Props) {
   return (
     <div className="grid gap-3 lg:hidden">
       {items.map((entry) => (
@@ -31,7 +37,7 @@ export function LeaderboardMobileRows({ items, focusedUserId, viewerUserId }: Pr
             <div className="text-[13px] font-semibold text-(--app-text-strong)">
               #{entry.rank}
             </div>
-            <TierBadge entry={entry} />
+            {!contest && <TierBadge entry={entry} />}
           </div>
 
           <div className="mt-3">
@@ -62,16 +68,16 @@ export function LeaderboardMobileRows({ items, focusedUserId, viewerUserId }: Pr
 
             <div>
               <div className="text-[11px] tracking-[0.18em] text-(--app-text-faint) uppercase">
-                W / L / D
+                {contest ? "Wins" : "W / L / D"}
               </div>
               <div className="mt-1 text-[13px] whitespace-nowrap text-(--app-text-soft)">
-                {formatWLD(entry)}
+                {contest ? formatInteger(entry.wins) : formatWLD(entry)}
               </div>
             </div>
 
             <div>
               <div className="text-[11px] tracking-[0.18em] text-(--app-text-faint) uppercase">
-                Games
+                {contest ? "Contests" : "Games"}
               </div>
               <div className="mt-1 text-[13px] whitespace-nowrap text-(--app-text-soft)">
                 {formatInteger(getEntryGames(entry))}

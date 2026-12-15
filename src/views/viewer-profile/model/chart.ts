@@ -27,8 +27,8 @@ export function getEloHistoryPointsForRange(
   const rangeConfig = getEloHistoryRange(range);
   const now = new Date();
   const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - rangeConfig.days + 1);
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - rangeConfig.days + 1);
 
   const filteredPoints = [...points]
     .sort((left, right) => new Date(left.date).getTime() - new Date(right.date).getTime())
@@ -42,7 +42,7 @@ export function getEloHistoryPointsForRange(
 
   for (const point of filteredPoints) {
     const pointDate = new Date(point.date);
-    pointDate.setHours(0, 0, 0, 0);
+    pointDate.setUTCHours(0, 0, 0, 0);
     const dayDiff = Math.floor((pointDate.getTime() - start.getTime()) / 86_400_000);
     const bucketIndex = Math.max(0, Math.floor(dayDiff / rangeConfig.bucketSize));
     const currentBucket = buckets.get(bucketIndex);

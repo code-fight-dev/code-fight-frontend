@@ -1,5 +1,5 @@
-import { Flame, Hourglass, TrendingUp, Trophy } from "lucide-react";
-import type { ViewerProfileStats } from "@/entities/viewer";
+import { Flame, Medal, Hourglass, TrendingUp, Trophy } from "lucide-react";
+import type { ViewerProfile, ViewerProfileStats } from "@/entities/viewer";
 import {
   formatDurationFromSeconds,
   formatInteger,
@@ -8,9 +8,10 @@ import {
 
 type Props = {
   stats: ViewerProfileStats;
+  contest?: ViewerProfile["contest"];
 };
 
-export function StatsCards({ stats }: Props) {
+export function StatsCards({ stats, contest }: Props) {
   const cards = [
     {
       key: "elo-rating",
@@ -19,9 +20,15 @@ export function StatsCards({ stats }: Props) {
       meta: "Rated duel ladder",
       icon: TrendingUp,
     },
-  ];
-
-  cards.push(
+    {
+      key: "contest-rating",
+      label: "Contest rating",
+      value: contest ? formatInteger(contest.rating) : "Unrated",
+      meta: contest
+        ? `${formatInteger(contest.played)} ${contest.played === 1 ? "contest" : "contests"} · ${formatInteger(contest.wins)} ${contest.wins === 1 ? "win" : "wins"}${contest.bestPlace ? ` · Best #${formatInteger(contest.bestPlace)}` : ""}`
+        : "No rated contests yet",
+      icon: Medal,
+    },
     {
       key: "winrate",
       label: "Rated Winrate",
@@ -46,32 +53,35 @@ export function StatsCards({ stats }: Props) {
       meta: stats.maxWinStreak === 1 ? "Personal best" : "Personal best",
       icon: Flame,
     },
-  );
+  ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div
+      id="ratings"
+      className="grid scroll-mt-24 grid-cols-2 gap-3 sm:grid-cols-6 xl:grid-cols-5 xl:gap-4"
+    >
       {cards.map((card) => {
         const Icon = card.icon;
 
         return (
           <article
             key={card.key}
-            className="app-shell-card-soft profile-card-soft rounded-[26px] px-5 py-5 sm:px-6 sm:py-6"
+            className="app-shell-card-soft profile-card-soft min-w-0 rounded-3xl p-4 last:col-span-2 sm:col-span-2 sm:nth-[-n+2]:col-span-3 xl:col-span-1 xl:p-5 xl:last:col-span-1 xl:nth-[-n+2]:col-span-1"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="font-accent text-[11px] tracking-[0.2em] text-(--app-text-faint) uppercase">
+            <div className="flex items-center justify-between gap-1">
+              <div className="font-accent text-[10px] tracking-[0.12em] text-(--app-text-muted) uppercase sm:text-[11px]">
                 {card.label}
               </div>
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/6 text-blue-300">
+              <span className="hidden size-9 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/6 text-blue-300 sm:inline-flex">
                 <Icon className="h-4.5 w-4.5" strokeWidth={1.95} />
               </span>
             </div>
 
-            <div className="mt-5 text-[2.05rem] font-semibold tracking-[-0.07em] text-(--app-text-strong)">
+            <div className="mt-3 text-2xl font-semibold tracking-[-0.07em] text-(--app-text-strong) sm:text-[2.05rem]">
               {card.value}
             </div>
 
-            <div className="mt-2 text-[13px] leading-[1.6] tracking-[-0.02em] text-(--app-text-muted)">
+            <div className="mt-2 text-xs leading-[1.6] tracking-[-0.02em] text-(--app-text-muted) sm:text-[13px]">
               {card.meta}
             </div>
           </article>

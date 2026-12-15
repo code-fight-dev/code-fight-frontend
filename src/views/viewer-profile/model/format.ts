@@ -32,6 +32,7 @@ export function formatSignedNumber(value: number) {
 
 export function formatChartDate(value: string) {
   return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
     month: "short",
     day: "numeric",
   }).format(new Date(value));

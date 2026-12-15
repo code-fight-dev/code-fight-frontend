@@ -10,27 +10,34 @@ import type { LeaderboardEntry } from "@/entities/leaderboard";
 import { cn } from "@/shared/lib/cn";
 
 type Props = {
+  contest?: boolean;
   items: LeaderboardEntry[];
   focusedUserId: string | null;
   viewerUserId: string | null;
 };
 
-export function LeaderboardDesktopTable({ items, focusedUserId, viewerUserId }: Props) {
+export function LeaderboardDesktopTable({
+  items,
+  focusedUserId,
+  viewerUserId,
+  contest,
+}: Props) {
   return (
     <div className="hidden overflow-x-auto rounded-2xl border border-white/10 lg:block">
       <table className="w-full min-w-245 border-collapse">
         <thead className="bg-white/6">
           <tr className="text-left">
-            {["Rank", "Player", "Tier", "Rating", "Winrate", "W / L / D", "Games"].map(
-              (label) => (
-                <th
-                  key={label}
-                  className="border-r border-(--app-surface-strong-border) px-4 py-3 text-[11px] font-semibold tracking-[0.2em] text-(--app-text-faint) uppercase last:border-r-0"
-                >
-                  {label}
-                </th>
-              ),
-            )}
+            {(contest
+              ? ["Rank", "Player", "Rating", "Winrate", "Wins", "Contests"]
+              : ["Rank", "Player", "Tier", "Rating", "Winrate", "W / L / D", "Games"]
+            ).map((label) => (
+              <th
+                key={label}
+                className="border-r border-(--app-surface-strong-border) px-4 py-3 text-[11px] font-semibold tracking-[0.2em] text-(--app-text-faint) uppercase last:border-r-0"
+              >
+                {label}
+              </th>
+            ))}
           </tr>
         </thead>
 
@@ -61,9 +68,11 @@ export function LeaderboardDesktopTable({ items, focusedUserId, viewerUserId }: 
                 />
               </td>
 
-              <td className="px-4 py-4">
-                <TierBadge entry={entry} />
-              </td>
+              {!contest && (
+                <td className="px-4 py-4">
+                  <TierBadge entry={entry} />
+                </td>
+              )}
 
               <td className="px-4 py-4 text-[14px] font-semibold whitespace-nowrap text-(--app-text-strong)">
                 {formatInteger(entry.rating)}
@@ -74,7 +83,7 @@ export function LeaderboardDesktopTable({ items, focusedUserId, viewerUserId }: 
               </td>
 
               <td className="px-4 py-4 text-[13px] whitespace-nowrap text-(--app-text-soft)">
-                {formatWLD(entry)}
+                {contest ? formatInteger(entry.wins) : formatWLD(entry)}
               </td>
 
               <td className="px-4 py-4 text-[13px] whitespace-nowrap text-(--app-text-soft)">

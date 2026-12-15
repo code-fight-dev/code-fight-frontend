@@ -27,6 +27,28 @@ describe("views/viewer-profile/ui/EloHistoryChart", () => {
     vi.useRealTimers();
   });
 
+  it("switches rating histories and retains the selected range", () => {
+    render(
+      <EloHistoryChart
+        points={[createPoint("2026-05-22")]}
+        contestPoints={[createPoint("2026-04-04", { rating: 1016, delta: 16 })]}
+        accentColor="#3b82f6"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Contest" }));
+    expect(screen.getByRole("heading", { name: "Contest rating history" })).toBeVisible();
+    expect(screen.getByText("1016 Elo")).toBeVisible();
+    expect(screen.getByText("1 rated contest")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "1M" }));
+    expect(screen.getByText("No rated contests in this period.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Duel" }));
+    expect(screen.getByText("1500 Elo")).toBeVisible();
+    expect(screen.getByRole("button", { name: "1M" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
   it("renders empty state and range controls when no history points exist", () => {
     render(<EloHistoryChart points={[]} accentColor="#3b82f6" />);
 

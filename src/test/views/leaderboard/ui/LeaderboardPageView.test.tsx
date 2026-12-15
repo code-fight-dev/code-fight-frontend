@@ -141,6 +141,41 @@ describe("views/leaderboard/ui/LeaderboardPageView", () => {
     );
   });
 
+  it("distinguishes an empty contest ladder from a backend without contest support", () => {
+    leaderboardViewMocks.useLeaderboardNavigation.mockReturnValue({
+      visibleItems: [],
+      query: "",
+      page: 1,
+      totalPages: 1,
+    });
+    const page = createPage({
+      mode: "contest",
+      total: 0,
+      items: [],
+      viewerRank: undefined,
+    });
+    const { rerender } = render(<LeaderboardPageView page={page} podiumItems={[]} />);
+    expect(screen.getByText("Contest rankings are currently unavailable.")).toBeVisible();
+    expect(screen.queryByTestId("leaderboard-ranking")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Contest" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Duel" })).toHaveAttribute(
+      "href",
+      "/leaderboard?mode=global&pageSize=10",
+    );
+    rerender(
+      <LeaderboardPageView
+        page={{ ...page, stats: { ...page.stats!, ratedContests: 0 } }}
+        podiumItems={[]}
+      />,
+    );
+    expect(
+      screen.getByText("Rankings will appear after the first rated contest."),
+    ).toBeVisible();
+  });
+
   it("passes null viewer user id when viewer rank is missing", () => {
     leaderboardViewMocks.useLeaderboardNavigation.mockReturnValue({
       query: "",

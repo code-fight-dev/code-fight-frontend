@@ -12,6 +12,7 @@ import { LeaderboardMobileRows } from "./LeaderboardMobileRows";
 import { ViewerRankBar } from "./ViewerRankBar";
 
 type Props = {
+  contest?: boolean;
   items: LeaderboardEntry[];
   viewerRank?: LeaderboardEntry;
   viewerUserId: string | null;
@@ -29,6 +30,7 @@ type Props = {
 };
 
 export function LeaderboardRanking({
+  contest,
   items,
   viewerRank,
   viewerUserId,
@@ -68,12 +70,14 @@ export function LeaderboardRanking({
 
       <div className="mt-4">
         <LeaderboardDesktopTable
+          contest={contest}
           items={items}
           focusedUserId={focusedUserId}
           viewerUserId={viewerUserId}
         />
 
         <LeaderboardMobileRows
+          contest={contest}
           items={items}
           focusedUserId={focusedUserId}
           viewerUserId={viewerUserId}
@@ -82,7 +86,11 @@ export function LeaderboardRanking({
 
       {viewerRank ? (
         <div className="mt-4">
-          <ViewerRankBar entry={viewerRank} onJumpToMe={handleJumpToMe} />
+          <ViewerRankBar
+            contest={contest}
+            entry={viewerRank}
+            onJumpToMe={handleJumpToMe}
+          />
         </div>
       ) : null}
 
