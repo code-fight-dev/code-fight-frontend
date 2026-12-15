@@ -46,6 +46,7 @@ test("Compose: an owner without attempts sees empty analytics; other viewers can
   ).toBeVisible();
   await expect(count(page, "Solved tasks")).toHaveText("0");
   await expect(count(page, "Attempted tasks")).toHaveText("0");
+  await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.getByText("No practice submissions yet.")).toBeVisible();
 
   const guest = await browser.newContext({ baseURL });
@@ -99,6 +100,7 @@ test("a stale profile clears both panels when another tab switches accounts", as
   await openAsPlayer(page, `/u/${owner.username}`, owner.username);
   const retry = page.getByRole("button", { name: "Retry summary" });
   await expect(retry).toBeVisible();
+  await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.getByText("No practice submissions yet.")).toBeVisible();
 
   const otherTab = await page.context().newPage();
@@ -164,7 +166,9 @@ test("Compose profile on mobile: authoritative totals, retry, cursor pages and l
   await expect(count(page, "Solved tasks")).toHaveText("1");
   await expect(count(page, "Attempted tasks")).toHaveText("1");
   await expect(count(page, "Practice submissions")).toHaveText("3");
+  await page.getByRole("button", { name: "Breakdown", exact: true }).click();
   await expect(page.getByText("1 accepted / 2 submissions")).toBeVisible();
+  await page.getByRole("button", { name: "History", exact: true }).click();
   const history = page.getByRole("region", { name: "Practice submission history" });
   await expect(history.getByRole("link", { name: title })).toHaveCount(2);
   await page.getByRole("button", { name: "Load more submissions" }).click();
@@ -331,6 +335,7 @@ test("Compose: repeated judged solutions stay one solved task, code runs and due
     await expect(count(page, "Practice submissions")).toHaveText(
       String(summary.totals.submissions),
     );
+    await page.getByRole("button", { name: "History", exact: true }).click();
     const history = page.getByRole("region", { name: "Practice submission history" });
     await expect(history.getByRole("link", { name: task.title })).toHaveCount(3);
     await expect(history.getByText("accepted", { exact: true })).toHaveCount(2);

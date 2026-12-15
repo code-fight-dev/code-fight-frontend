@@ -51,7 +51,7 @@ export function ViewerProfilePageView({ profile }: Props) {
           <StatsCards stats={profile.stats} />
         </Reveal>
 
-        <div className="mt-6">
+        <div id="practice" className="mt-6 scroll-mt-24">
           <PracticeAnalytics profileId={profile.id} />
         </div>
 
