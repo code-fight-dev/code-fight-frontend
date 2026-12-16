@@ -32,7 +32,7 @@ function deferred<T>() {
 }
 
 function total(label: string) {
-  return screen.getByText(label, { selector: "dt" }).nextElementSibling;
+  return screen.getByText(label).closest("dt")?.nextElementSibling;
 }
 
 beforeEach(() => {
@@ -68,18 +68,46 @@ describe("profile practice analytics", () => {
     vi.mocked(getPracticeSummary).mockReturnValue(summary.promise);
     vi.mocked(getPracticeSubmissions).mockReturnValue(history.promise);
     render(<PracticeAnalytics profileId="owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(screen.getByText("Loading practice summary…")).toBeInTheDocument();
     expect(screen.getByText("Loading practice submissions…")).toBeInTheDocument();
     expect(screen.queryByText("Solved tasks")).not.toBeInTheDocument();
     await act(async () => summary.resolve(createPracticeSummaryFixture()));
     expect(total("Solved tasks")).toHaveTextContent("0");
     expect(screen.getByText(/No practice attempts yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/% solved/)).not.toBeInTheDocument();
     expect(screen.getByText("Loading practice submissions…")).toBeInTheDocument();
     await act(async () => history.resolve({ items: [] }));
     expect(screen.getByText("No practice submissions yet.")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Load more submissions" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("keeps details collapsed, switches panels and closes without refetching", async () => {
+    const { summary, items } = createRepeatedPracticeFixture();
+    vi.mocked(getPracticeSummary).mockResolvedValue(summary);
+    vi.mocked(getPracticeSubmissions).mockResolvedValue({ items });
+    render(<PracticeAnalytics profileId="owner" />);
+    await screen.findByText("Solved tasks");
+    const breakdown = screen.getByRole("button", { name: "Breakdown" });
+    const history = screen.getByRole("button", { name: "History" });
+    expect(breakdown).toHaveAttribute("aria-expanded", "false");
+    expect(history).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("By difficulty")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    fireEvent.click(breakdown);
+    expect(screen.getByText("By difficulty")).toBeVisible();
+    fireEvent.click(history);
+    expect(breakdown).toHaveAttribute("aria-expanded", "false");
+    expect(history).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByText("By difficulty")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(items.length);
+    fireEvent.click(history);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(total("Practice submissions")).toHaveTextContent("3");
+    expect(getPracticeSummary).toHaveBeenCalledTimes(1);
+    expect(getPracticeSubmissions).toHaveBeenCalledTimes(1);
   });
 
   it("shows server totals rather than counting loaded rows or adding language breakdowns", async () => {
@@ -94,9 +122,34 @@ describe("profile practice analytics", () => {
     expect(total("Solved tasks")).toHaveTextContent("1");
     expect(total("Attempted tasks")).toHaveTextContent("1");
     expect(total("Practice submissions")).toHaveTextContent("3");
+    fireEvent.click(screen.getByRole("button", { name: "Breakdown" }));
     expect(screen.getAllByText("1 solved · 1 attempted")).toHaveLength(4);
+    expect(screen.getByRole("img", { name: "JavaScript" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Python" })).toBeVisible();
     expect(screen.getByText("1 accepted / 2 submissions")).toBeInTheDocument();
     expect(screen.getByText("1 accepted / 1 submission")).toBeInTheDocument();
+  });
+
+  it("handles unattempted tasks and missing language statistics", async () => {
+    render(<PracticeAnalytics profileId="owner" />);
+    await screen.findByText("Solved tasks");
+    fireEvent.click(screen.getByRole("button", { name: "Breakdown" }));
+    expect(screen.getByText("0 in progress")).toBeVisible();
+    expect(screen.getByText("8 available")).toBeVisible();
+    expect(screen.getByText("No language data yet.")).toBeVisible();
+    expect(screen.getAllByText("0 solved · 0 attempted")).toHaveLength(2);
+  });
+
+  it("keeps unfamiliar language names readable alongside language icons", async () => {
+    const { summary } = createRepeatedPracticeFixture();
+    summary.byLanguage[0].language = "C++";
+    summary.byLanguage[1].language = "Elixir";
+    vi.mocked(getPracticeSummary).mockResolvedValue(summary);
+    render(<PracticeAnalytics profileId="owner" />);
+    await screen.findByText("Solved tasks");
+    fireEvent.click(screen.getByRole("button", { name: "Breakdown" }));
+    expect(screen.getByRole("img", { name: "C++" })).toHaveAttribute("title", "C++");
+    expect(screen.getByText("Elixir")).toBeVisible();
   });
 
   it("renders distinct difficulties and categories exactly as supplied", async () => {
@@ -119,11 +172,15 @@ describe("profile practice analytics", () => {
       }),
     );
     render(<PracticeAnalytics profileId="owner" />);
+    await screen.findByText("Solved tasks");
+    fireEvent.click(screen.getByRole("button", { name: "Breakdown" }));
     expect(await screen.findByText("2 solved · 7 attempted")).toBeInTheDocument();
     expect(screen.getByText("2 solved · 2 attempted")).toBeInTheDocument();
     expect(screen.getByText("3 solved · 8 attempted")).toBeInTheDocument();
     expect(screen.getByText("Dynamic Programming")).toBeInTheDocument();
     expect(total("Attempted tasks")).toHaveTextContent("9");
+    expect(screen.getByText("5 in progress")).toBeVisible();
+    expect(screen.getByText(/44% solved/)).toBeVisible();
   });
 
   it("appends cursor pages, retains repeated attempts and avoids duplicate submission IDs", async () => {
@@ -132,6 +189,7 @@ describe("profile practice analytics", () => {
       .mockResolvedValueOnce({ items: items.slice(0, 2), nextCursor: "opaque-next" })
       .mockResolvedValueOnce({ items: items.slice(1) });
     render(<PracticeAnalytics profileId="owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     fireEvent.click(await screen.findByRole("button", { name: "Load more submissions" }));
     await waitFor(() =>
       expect(screen.getAllByRole("link", { name: "Mirror Log" })).toHaveLength(3),
@@ -153,6 +211,7 @@ describe("profile practice analytics", () => {
       .mockRejectedValueOnce(new Error("Offline"))
       .mockResolvedValueOnce({ items: items.slice(1) });
     render(<PracticeAnalytics profileId="owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     fireEvent.click(await screen.findByRole("button", { name: "Load more submissions" }));
     fireEvent.click(await screen.findByRole("button", { name: "Retry history" }));
     expect(screen.getByRole("link", { name: "Mirror Log" })).toBeInTheDocument();
@@ -169,6 +228,7 @@ describe("profile practice analytics", () => {
       .mockRejectedValueOnce(new Error("Unavailable"))
       .mockResolvedValueOnce({ items: [createPracticeSubmissionFixture()] });
     render(<PracticeAnalytics profileId="owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     fireEvent.click(await screen.findByRole("button", { name: "Retry history" }));
     expect(await screen.findByRole("link", { name: "Mirror Log" })).toBeInTheDocument();
     expect(total("Solved tasks")).toHaveTextContent("0");
@@ -183,6 +243,7 @@ describe("profile practice analytics", () => {
       items: [createPracticeSubmissionFixture()],
     });
     render(<PracticeAnalytics profileId="owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     fireEvent.click(await screen.findByRole("button", { name: "Retry summary" }));
     expect(await screen.findByText("Solved tasks")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Mirror Log" })).toBeInTheDocument();
@@ -202,6 +263,7 @@ describe("profile practice analytics", () => {
         })
         .mockRejectedValueOnce(new ManagementError("Denied", status));
       render(<PracticeAnalytics profileId="owner" />);
+      fireEvent.click(screen.getByRole("button", { name: "History" }));
       fireEvent.click(
         await screen.findByRole("button", { name: "Load more submissions" }),
       );
@@ -220,6 +282,7 @@ describe("profile practice analytics", () => {
     vi.mocked(getPracticeSummary).mockReturnValue(summary.promise);
     vi.mocked(getPracticeSubmissions).mockReturnValue(history.promise);
     const { rerender } = render(<PracticeAnalytics profileId="owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     const summarySignal = vi.mocked(getPracticeSummary).mock.calls[0][1]!;
     const historySignal = vi.mocked(getPracticeSubmissions).mock.calls[0][2]!;
     vi.mocked(useViewerSession).mockReturnValue({
@@ -265,6 +328,7 @@ describe("profile practice analytics", () => {
     vi.mocked(getPracticeSummary).mockRejectedValue(new ManagementError("Denied", 401));
     vi.mocked(getPracticeSubmissions).mockReturnValue(pending.promise);
     render(<PracticeAnalytics profileId="owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     await screen.findByRole("alert");
     await act(async () =>
       pending.resolve({ items: [createPracticeSubmissionFixture()] }),
@@ -280,6 +344,7 @@ describe("profile practice analytics", () => {
       .mockResolvedValueOnce({ items: [items[0]], nextCursor: "next" })
       .mockReturnValueOnce(pending.promise);
     render(<PracticeAnalytics profileId="owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     const more = await screen.findByRole("button", { name: "Load more submissions" });
     fireEvent.click(more);
     fireEvent.click(more);
@@ -294,6 +359,7 @@ describe("profile practice analytics", () => {
       items: [createPracticeSubmissionFixture({ status: "processing", verdict: null })],
     });
     render(<PracticeAnalytics profileId="owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     const history = await screen.findByRole("region", {
       name: "Practice submission history",
     });
