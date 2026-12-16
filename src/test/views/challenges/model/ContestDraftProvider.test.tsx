@@ -1,6 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ContestDraftProvider } from "@/views/challenges/model/ContestDraftProvider";
+import {
+  ContestDraftContext,
+  ContestDraftProvider,
+} from "@/views/challenges/model/ContestDraftProvider";
 import { useChallengeWorkspaceState } from "@/views/challenges/model/useChallengeWorkspaceState";
 import { createChallengeFixture } from "@/test/fixtures/challenge";
 
@@ -43,6 +46,49 @@ function Workspace({ taskId }: { taskId: string }) {
   );
 }
 describe("contest drafts across problem navigation", () => {
+  it("ignores a saved C selection when the problem now only allows C++ and C#", () => {
+    // Given
+    const challenge = createChallengeFixture({
+      supportedLanguages: ["cpp", "csharp"],
+      languageVersions: { cpp: "20", csharp: "12.0" },
+      starterCodeByLanguage: { cpp: "int main() {}", csharp: "class Program {}" },
+    });
+    const store = {
+      read: () => ({
+        language: "c" as const,
+        codeByLanguage: { c: "old C", csharp: "C# draft" },
+      }),
+      write: vi.fn(),
+    };
+
+    // When
+    const { result } = renderHook(
+      () =>
+        useChallengeWorkspaceState(challenge, {
+          tournamentId: "contest",
+          canSubmit: true,
+          onSubmissionError: vi.fn(),
+        }),
+      {
+        wrapper: ({ children }) => (
+          <ContestDraftContext.Provider value={store}>
+            {children}
+          </ContestDraftContext.Provider>
+        ),
+      },
+    );
+
+    // Then
+    expect(result.current.selectedLanguage).toBe("cpp");
+    expect(result.current.currentCode).toBe("int main() {}");
+
+    // When
+    act(() => result.current.handleLanguageChange("csharp"));
+
+    // Then
+    expect(result.current.currentCode).toBe("C# draft");
+  });
+
   it("keeps code and selected language independently for each task", () => {
     session.id = "first";
     const { rerender } = render(<Workspace taskId="a" />);
