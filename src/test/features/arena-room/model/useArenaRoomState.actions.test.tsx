@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ManagementError } from "@/shared/api/management";
 
@@ -8,6 +15,7 @@ import {
   resetUseArenaRoomStateTestState,
   type PollSubmissionMockInput,
 } from "./useArenaRoomState.test-helpers";
+import { useArenaRoomState } from "@/features/arena-room/model/useArenaRoomState";
 import {
   createArenaMatchFixture,
   createChallengeFixture,
@@ -58,6 +66,44 @@ describe("useArenaRoomState actions", () => {
     await waitFor(() => {
       expect(screen.getByTestId("load-state")).toHaveTextContent("error");
       expect(screen.getByTestId("error-message")).toHaveTextContent("Bootstrap failed");
+    });
+  });
+
+  it("submits the restored C draft with the Arena task's runtime", async () => {
+    // Given
+    const mocks = getArenaRoomMocks();
+    const challenge = createChallengeFixture({
+      supportedLanguages: ["cpp", "csharp", "c"],
+      languageVersions: { cpp: "20", csharp: "12.0", c: "23" },
+      starterCodeByLanguage: {
+        cpp: "int main() {}",
+        csharp: "class Program {}",
+        c: "int main(void) {}",
+      },
+    });
+    mocks.bootstrapArenaRoom.mockResolvedValue({
+      match: createArenaMatchFixture(),
+      challenge,
+      initialLanguage: "cpp",
+      initialCodeByLanguage: challenge.starterCodeByLanguage,
+    });
+    const { result } = renderHook(() => useArenaRoomState("match-1"));
+    await waitFor(() => expect(result.current.loadState).toBe("ready"));
+    const sourceCode = "int main(void) { return 0; }";
+
+    // When
+    act(() => result.current.setSelectedLanguage("c"));
+    act(() => result.current.setCurrentCode(sourceCode));
+    act(() => result.current.setSelectedLanguage("cpp"));
+    act(() => result.current.setSelectedLanguage("csharp"));
+    act(() => result.current.setSelectedLanguage("c"));
+    await act(() => result.current.submitSolution());
+
+    // Then
+    expect(mocks.createMatchSubmission).toHaveBeenCalledWith("match-1", {
+      language: "c",
+      languageVersion: "23",
+      sourceCode,
     });
   });
 

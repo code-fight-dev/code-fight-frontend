@@ -37,11 +37,14 @@ export function useChallengeWorkspaceState(
     [challenge],
   );
   const [selectedLanguage, setSelectedLanguage] = useState<ChallengeLanguage>(
-    savedDraft?.language ?? initialLanguage,
+    savedDraft && challenge.supportedLanguages.includes(savedDraft.language)
+      ? savedDraft.language
+      : initialLanguage,
   );
-  const [codeByLanguage, setCodeByLanguage] = useState(
-    () => savedDraft?.codeByLanguage ?? getInitialCodeByLanguage(challenge),
-  );
+  const [codeByLanguage, setCodeByLanguage] = useState(() => ({
+    ...getInitialCodeByLanguage(challenge),
+    ...savedDraft?.codeByLanguage,
+  }));
 
   const currentCode = codeByLanguage[selectedLanguage] ?? "";
   const replay = useReplayCapture({

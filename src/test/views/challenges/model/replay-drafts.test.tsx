@@ -27,6 +27,57 @@ beforeEach(() => {
 });
 
 describe("contest editor language drafts", () => {
+  it("restores independent C, C++ and C# drafts from a shared problem replay", async () => {
+    // Given
+    const challenge = createChallengeFixture({
+      supportedLanguages: ["cpp", "csharp", "c"],
+      languageVersions: { cpp: "20", csharp: "12.0", c: "23" },
+      starterCodeByLanguage: {
+        cpp: "int main() {}",
+        csharp: "class Program {}",
+        c: "int main(void) {}",
+      },
+    });
+    const contest = {
+      tournamentId: "contest",
+      canSubmit: true,
+      onSubmissionError: vi.fn(),
+      replay: { viewerId: "player", enabled: true },
+    };
+    const drafts = { c: "int cDraft;", cpp: "", csharp: "class Draft {}" };
+    vi.mocked(openReplaySession).mockResolvedValue({
+      version: 2,
+      started_at: "2026-01-01T10:00:00Z",
+      elapsed_ms: 5000,
+      last_seq: 6,
+      last_t_ms: 4000,
+      language: "c",
+      source_code: drafts.c,
+      drafts,
+    });
+
+    // When
+    const { result } = renderHook(() => useChallengeWorkspaceState(challenge, contest));
+    await waitFor(() => expect(result.current.isReplayInitializing).toBe(false));
+
+    // Then
+    expect(result.current.selectedLanguage).toBe("c");
+    expect(result.current.currentCode).toBe(drafts.c);
+
+    // When
+    act(() => result.current.handleCodeChange("int updated;"));
+    act(() => result.current.handleLanguageChange("cpp"));
+    const cpp = result.current.currentCode;
+    act(() => result.current.handleLanguageChange("csharp"));
+    const csharp = result.current.currentCode;
+    act(() => result.current.handleLanguageChange("c"));
+
+    // Then
+    expect(cpp).toBe("");
+    expect(csharp).toBe(drafts.csharp);
+    expect(result.current.currentCode).toBe("int updated;");
+  });
+
   it("keeps JS and TS drafts when reloading on TS and returning to JS", async () => {
     // Given
     const challenge = createChallengeFixture({
