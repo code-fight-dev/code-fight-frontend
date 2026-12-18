@@ -67,7 +67,16 @@ export type ViewerProfileRecentMatch = {
   finishedAt: string;
 };
 
+export type ViewerContestProfile = {
+  rating: number;
+  played: number;
+  wins: number;
+  bestPlace: number | null;
+  history: ViewerProfileEloHistoryPoint[];
+};
+
 export type ViewerProfile = {
+  contest?: ViewerContestProfile | null;
   id: string;
   username: string;
   displayName: string;
@@ -140,6 +149,27 @@ function isViewerProfileEloHistoryPoint(
     isNumber(value.delta) &&
     isNumber(value.rating) &&
     isNumber(value.matchesPlayed)
+  );
+}
+
+function isContestProfile(value: unknown): value is ViewerContestProfile {
+  return (
+    isRecord(value) &&
+    isNumber(value.rating) &&
+    Number.isSafeInteger(value.rating) &&
+    isNumber(value.played) &&
+    Number.isSafeInteger(value.played) &&
+    value.played > 0 &&
+    isNumber(value.wins) &&
+    Number.isSafeInteger(value.wins) &&
+    value.wins >= 0 &&
+    value.wins <= value.played &&
+    (value.bestPlace === null ||
+      (isNumber(value.bestPlace) &&
+        Number.isSafeInteger(value.bestPlace) &&
+        value.bestPlace > 0)) &&
+    Array.isArray(value.history) &&
+    value.history.every(isViewerProfileEloHistoryPoint)
   );
 }
 
@@ -216,6 +246,9 @@ export function isViewerProfile(value: unknown): value is ViewerProfile {
     typeof value.authProvider === "string" &&
     typeof value.createdAt === "string" &&
     isViewerProfileStats(value.stats) &&
+    (value.contest === undefined ||
+      value.contest === null ||
+      isContestProfile(value.contest)) &&
     Array.isArray(value.eloHistory) &&
     value.eloHistory.every(isViewerProfileEloHistoryPoint) &&
     Array.isArray(value.topLanguages) &&

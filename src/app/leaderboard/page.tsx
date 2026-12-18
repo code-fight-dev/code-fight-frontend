@@ -26,6 +26,10 @@ export default async function LeaderboardPage({
   });
 
   return (
-    <LeaderboardPageView page={leaderboard.page} podiumItems={leaderboard.podiumItems} />
+    <LeaderboardPageView
+      key={leaderboard.page.mode}
+      page={leaderboard.page}
+      podiumItems={leaderboard.podiumItems}
+    />
   );
 }

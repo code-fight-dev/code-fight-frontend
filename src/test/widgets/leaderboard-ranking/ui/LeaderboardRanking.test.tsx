@@ -109,6 +109,37 @@ describe("widgets/leaderboard-ranking/ui/LeaderboardRanking", () => {
     vi.clearAllMocks();
   });
 
+  it("shows wins and contests without duel tiers or match records in contest mode", () => {
+    leaderboardRankingMocks.useLeaderboardEntryFocus.mockReturnValue({
+      focusedUserId: null,
+      handleJumpToMe: vi.fn(),
+    });
+    const entry = createEntry();
+    render(
+      <LeaderboardRanking
+        contest
+        items={[entry]}
+        viewerRank={entry}
+        viewerUserId={entry.userId}
+        query=""
+        totalCount={1}
+        loadedCount={1}
+        currentPage={1}
+        totalPages={1}
+        setQuery={vi.fn()}
+        goToPrevPage={vi.fn()}
+        goToNextPage={vi.fn()}
+        canGoPrevPage={false}
+        canGoNextPage={false}
+        goToEntry={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText("Contests")).toHaveLength(2);
+    expect(screen.getAllByText("Wins")).toHaveLength(2);
+    expect(screen.queryByText("W / L / D")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tier 1")).not.toBeInTheDocument();
+  });
+
   it("renders ranking tables, viewer bar and integrates search/pagination/actions", () => {
     const handleJumpToMe = vi.fn();
     const setQuery = vi.fn();
