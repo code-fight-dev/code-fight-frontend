@@ -25,7 +25,7 @@ type ChartPoint = ViewerProfileEloHistoryPoint & {
 
 export function EloHistoryChart({
   points,
-  contestPoints = [],
+  contestPoints,
   accentColor: duelColor,
 }: Props) {
   const [contest, setContest] = useState(false);
@@ -34,7 +34,7 @@ export function EloHistoryChart({
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
 
   const filteredPoints = getEloHistoryPointsForRange(
-    contest ? contestPoints : points,
+    contest ? (contestPoints ?? []) : points,
     range,
   );
   const chartPoints = getChartCoordinates(filteredPoints);
@@ -86,7 +86,9 @@ export function EloHistoryChart({
       {chartPoints.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-white/12 bg-white/3 px-4 py-10 text-center text-[15px] leading-[1.72] tracking-[-0.025em] text-(--app-text-muted)">
           {contest
-            ? "No rated contests in this period."
+            ? contestPoints === undefined
+              ? "Contest rating history is currently unavailable."
+              : "No rated contests in this period."
             : "Elo changes will appear here after rated matches are completed."}
         </div>
       ) : (

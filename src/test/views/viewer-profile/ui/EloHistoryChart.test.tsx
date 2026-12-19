@@ -27,6 +27,17 @@ describe("views/viewer-profile/ui/EloHistoryChart", () => {
     vi.useRealTimers();
   });
 
+  it("distinguishes missing contest history from an empty history", () => {
+    const { rerender } = render(<EloHistoryChart points={[]} accentColor="#3b82f6" />);
+    fireEvent.click(screen.getByRole("button", { name: "Contest" }));
+    expect(
+      screen.getByText("Contest rating history is currently unavailable."),
+    ).toBeVisible();
+
+    rerender(<EloHistoryChart points={[]} contestPoints={[]} accentColor="#3b82f6" />);
+    expect(screen.getByText("No rated contests in this period.")).toBeVisible();
+  });
+
   it("switches rating histories and retains the selected range", () => {
     render(
       <EloHistoryChart

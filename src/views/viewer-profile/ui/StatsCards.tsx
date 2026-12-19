@@ -12,6 +12,7 @@ type Props = {
 };
 
 export function StatsCards({ stats, contest }: Props) {
+  const missingContestData = contest === undefined;
   const cards = [
     {
       key: "elo-rating",
@@ -23,10 +24,16 @@ export function StatsCards({ stats, contest }: Props) {
     {
       key: "contest-rating",
       label: "Contest rating",
-      value: contest ? formatInteger(contest.rating) : "Unrated",
+      value: contest
+        ? formatInteger(contest.rating)
+        : missingContestData
+          ? "—"
+          : "Unrated",
       meta: contest
         ? `${formatInteger(contest.played)} ${contest.played === 1 ? "contest" : "contests"} · ${formatInteger(contest.wins)} ${contest.wins === 1 ? "win" : "wins"}${contest.bestPlace ? ` · Best #${formatInteger(contest.bestPlace)}` : ""}`
-        : "No rated contests yet",
+        : missingContestData
+          ? "Contest rating currently unavailable"
+          : "No rated contests yet",
       icon: Medal,
     },
     {

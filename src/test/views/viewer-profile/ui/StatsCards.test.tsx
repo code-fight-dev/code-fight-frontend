@@ -24,10 +24,11 @@ function createStats(overrides: Partial<ViewerProfileStats> = {}): ViewerProfile
 
 describe("views/viewer-profile/ui/StatsCards", () => {
   it("renders formatted stat cards with value and meta information", () => {
-    const { container } = render(<StatsCards stats={createStats()} />);
+    const { container } = render(<StatsCards stats={createStats()} contest={null} />);
 
     expect(screen.getByText("Contest rating")).toBeVisible();
     expect(screen.getByText("Unrated")).toBeVisible();
+    expect(screen.getByText("No rated contests yet")).toBeVisible();
     expect(screen.getByText("Duel rating")).toBeInTheDocument();
     expect(screen.getByText("1,532")).toBeInTheDocument();
     expect(screen.getByText("Rated Winrate")).toBeInTheDocument();
@@ -39,6 +40,14 @@ describe("views/viewer-profile/ui/StatsCards", () => {
     expect(screen.getByText("3 Wins")).toBeInTheDocument();
 
     expect(container.querySelectorAll("article")).toHaveLength(5);
+  });
+
+  it("does not label the player as unrated when contest data is unavailable", () => {
+    render(<StatsCards stats={createStats()} />);
+
+    expect(screen.getByText("Contest rating currently unavailable")).toBeVisible();
+    expect(screen.queryByText("Unrated")).not.toBeInTheDocument();
+    expect(screen.queryByText("No rated contests yet")).not.toBeInTheDocument();
   });
 
   it("shows contest results separately from duel statistics", () => {

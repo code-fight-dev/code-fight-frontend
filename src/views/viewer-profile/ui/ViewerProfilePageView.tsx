@@ -59,7 +59,7 @@ export function ViewerProfilePageView({ profile }: Props) {
           <div className="space-y-6">
             <EloHistoryChart
               points={profile.eloHistory}
-              contestPoints={profile.contest?.history}
+              contestPoints={profile.contest === null ? [] : profile.contest?.history}
               accentColor={currentRank.color}
             />
             <RecentMatches matches={profile.recentMatches} />
