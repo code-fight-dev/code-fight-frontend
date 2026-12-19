@@ -74,19 +74,23 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
     { language: "typescript", code: "const answer = 42;", fileName: "solution.ts" },
     { language: "java", code: "public class Main {}", fileName: "Main.java" },
     { language: "csharp", code: "class Program {}", fileName: "Program.cs" },
+    { language: "c", code: "int main(void) {}", fileName: "main.c" },
+    { language: "cpp", code: "int main() {}", fileName: "solution.cpp" },
   ] as const)(
     "wires the $language editor and workspace actions",
     async ({ language, code, fileName }) => {
+      // Given
       const onAction = vi.fn();
       const onWorkspaceTabChange = vi.fn();
 
+      // When
       render(
         <ChallengeWorkspaceEditorPanel
           code={code}
           customInput="input"
           executionStatus="idle"
           isBusy={false}
-          languages={["typescript", "python", "java", "csharp"]}
+          languages={["typescript", "python", "java", "csharp", "c", "cpp"]}
           outputMessage="Ready"
           selectedLanguage={language}
           testCases={[
@@ -102,6 +106,7 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
         />,
       );
 
+      // Then
       expect(screen.getByTestId("language-selector")).toBeInTheDocument();
       expect(await screen.findByTestId("code-editor-panel")).toBeInTheDocument();
       expect(screen.getByTestId("testcase-panel")).toBeInTheDocument();
@@ -115,12 +120,14 @@ describe("views/challenges/ui/ChallengeWorkspaceEditorPanel", () => {
         }),
       );
 
+      // When
       fireEvent.click(screen.getByRole("button", { name: "Action run" }));
       fireEvent.click(screen.getByRole("button", { name: "Action submit" }));
+      fireEvent.click(screen.getByRole("button", { name: "Switch tab" }));
+
+      // Then
       expect(onAction).toHaveBeenNthCalledWith(1, "run");
       expect(onAction).toHaveBeenNthCalledWith(2, "submit");
-
-      fireEvent.click(screen.getByRole("button", { name: "Switch tab" }));
       expect(onWorkspaceTabChange).toHaveBeenCalledWith("console");
     },
   );

@@ -141,6 +141,11 @@ describe("challenge server api", () => {
 
   it.each([
     {
+      language: "c",
+      version: "23",
+      starter: "int main(void) { return 0; }",
+    },
+    {
       language: "java",
       version: "21",
       starter: "public class Main { public static void main(String[] args) {} }",
@@ -154,6 +159,7 @@ describe("challenge server api", () => {
   ])(
     "retains the advertised $language runtime and starter during server rendering",
     async ({ language, version, starter }) => {
+      // Given
       vi.stubGlobal(
         "fetch",
         vi.fn().mockResolvedValue(
@@ -169,7 +175,11 @@ describe("challenge server api", () => {
         ),
       );
 
-      expect(await getChallengeBySlug("mirror-log")).toMatchObject({
+      // When
+      const challenge = await getChallengeBySlug("mirror-log");
+
+      // Then
+      expect(challenge).toMatchObject({
         supportedLanguages: [language],
         languageVersions: { [language]: version },
         starterCodeByLanguage: { [language]: starter },

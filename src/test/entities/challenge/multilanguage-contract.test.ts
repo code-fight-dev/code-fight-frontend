@@ -8,7 +8,9 @@ import { parseMatchSubmissionFromSnakeCase } from "@/entities/match";
 
 describe("multilanguage execution contract", () => {
   it("retains the enabled runtime versions and starter functions from the backend", () => {
+    // Given
     const languageVersions = {
+      c: "23",
       cpp: "20",
       csharp: "12.0",
       java: "21",
@@ -16,12 +18,15 @@ describe("multilanguage execution contract", () => {
       typescript: "5.9.3",
     };
     const starterCodeByLanguage = {
+      c: "int main(void) { return 0; }",
       cpp: "int Solve(std::vector<int> values) { return 0; }",
       csharp: "using System; class Program { static void Main() { Console.Write(42); } }",
       java: "public class Main { public static void main(String[] args) {} }",
       javascript: "function Solve(values) { return 0; }",
       typescript: "function Solve(values: number[]): number { return 0; }",
     };
+
+    // When
     const challenge = parseChallengeFromTaskPayload({
       id: "task-1",
       slug: "sum",
@@ -30,12 +35,21 @@ describe("multilanguage execution contract", () => {
       languageVersions,
       starterCodeByLanguage,
     });
+
+    // Then
     expect(challenge?.supportedLanguages).toEqual(Object.keys(languageVersions));
     expect(challenge?.languageVersions).toEqual(languageVersions);
     expect(challenge?.starterCodeByLanguage).toEqual(starterCodeByLanguage);
   });
 
   it.each([
+    {
+      id: "c",
+      label: "C",
+      monacoLanguage: "c",
+      extension: "c",
+      fileName: "main.c",
+    },
     {
       id: "java",
       label: "Java",
@@ -53,14 +67,22 @@ describe("multilanguage execution contract", () => {
   ] as const)(
     "maps $label to its Monaco mode and runtime entry-point file",
     (metadata) => {
-      expect(PROGRAMMING_LANGUAGE_BY_ID[metadata.id]).toMatchObject(metadata);
+      // Given
+      const { id } = metadata;
+
+      // When
+      const language = PROGRAMMING_LANGUAGE_BY_ID[id];
+
+      // Then
+      expect(language).toMatchObject(metadata);
     },
   );
 
-  it.each(["java", "csharp"] as const)(
+  it.each(["java", "csharp", "c"] as const)(
     "does not enable %s or its starter when the catalog omits it",
     (language) => {
-      const challenge = parseChallengeFromTaskPayload({
+      // Given
+      const payload = {
         id: "task-1",
         slug: "sum",
         title: "Sum",
@@ -70,8 +92,12 @@ describe("multilanguage execution contract", () => {
           typescript: "function Solve(values: number[]): number { return 0; }",
           [language]: "catalog starter for an unavailable language",
         },
-      });
+      };
 
+      // When
+      const challenge = parseChallengeFromTaskPayload(payload);
+
+      // Then
       expect(challenge?.supportedLanguages).toEqual(["typescript"]);
       expect(challenge?.languageVersions[language]).toBeUndefined();
       expect(challenge?.starterCodeByLanguage[language]).toBeUndefined();

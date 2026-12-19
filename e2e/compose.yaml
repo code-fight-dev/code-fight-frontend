@@ -24,6 +24,7 @@ services:
         docker build -f /judge/docker/judge-node/Dockerfile -t codefight-playwright-node:24 /judge
         docker build -f /judge/docker/judge-java/Dockerfile -t codefight-playwright-java:21 /judge
         docker build -f /judge/docker/judge-csharp/Dockerfile -t codefight-playwright-csharp:12 /judge
+        docker build -f /judge/docker/judge-c/Dockerfile -t codefight-playwright-c:23 /judge
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ../../code-fight-judge:/judge:ro
@@ -42,12 +43,13 @@ services:
       JUDGE_NODE_IMAGE: codefight-playwright-node:24
       JUDGE_JAVA_IMAGE: codefight-playwright-java:21
       JUDGE_CSHARP_IMAGE: codefight-playwright-csharp:12
+      JUDGE_C_IMAGE: codefight-playwright-c:23
       JUDGE_RUNTIME: runc
-      JUDGE_WORKDIR: /tmp/codefight-playwright/jobs
+      JUDGE_WORKDIR: /var/lib/codefight-playwright/jobs
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /sys/fs/cgroup:/host/sys/fs/cgroup:ro
-      - /tmp/codefight-playwright/jobs:/tmp/codefight-playwright/jobs
+      - /var/lib/codefight-playwright/jobs:/var/lib/codefight-playwright/jobs
     depends_on:
       postgres:
         condition: service_healthy

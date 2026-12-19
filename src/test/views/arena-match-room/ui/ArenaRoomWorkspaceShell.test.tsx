@@ -100,15 +100,22 @@ describe("views/arena-match-room/ui/ArenaRoomWorkspaceShell", () => {
   it.each([
     { language: "java", code: "public class Main {}", fileName: "Main.java" },
     { language: "csharp", code: "class Program {}", fileName: "Program.cs" },
+    { language: "c", code: "int main(void) {}", fileName: "main.c" },
   ] as const)(
     "uses $language mode and $fileName in the shared arena workspace",
     ({ language, code, fileName }) => {
+      // Given
+      const challenge = createChallengeFixture({ supportedLanguages: [language] });
+
+      // When
       renderWorkspace({
-        challenge: createChallengeFixture({ supportedLanguages: [language] }),
+        challenge,
         selectedLanguage: language,
         currentCode: code,
       });
 
+      // Then
+      expect(screen.getByTestId("workspace-language-select")).toHaveValue(language);
       expect(workspaceMocks.ArenaCodeEditorPanel).toHaveBeenCalledWith(
         expect.objectContaining({
           language,
