@@ -48,7 +48,7 @@ export function ViewerProfilePageView({ profile }: Props) {
         </Reveal>
 
         <Reveal className="mt-6" delay={70}>
-          <StatsCards stats={profile.stats} />
+          <StatsCards stats={profile.stats} contest={profile.contest} />
         </Reveal>
 
         <div id="practice" className="mt-6 scroll-mt-24">
@@ -59,6 +59,7 @@ export function ViewerProfilePageView({ profile }: Props) {
           <div className="space-y-6">
             <EloHistoryChart
               points={profile.eloHistory}
+              contestPoints={profile.contest === null ? [] : profile.contest?.history}
               accentColor={currentRank.color}
             />
             <RecentMatches matches={profile.recentMatches} />

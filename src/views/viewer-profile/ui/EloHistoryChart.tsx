@@ -14,6 +14,7 @@ import { ProfileSection } from "@/views/viewer-profile/ui/ProfileSection";
 
 type Props = {
   points: ViewerProfileEloHistoryPoint[];
+  contestPoints?: ViewerProfileEloHistoryPoint[];
   accentColor: string;
 };
 
@@ -22,11 +23,20 @@ type ChartPoint = ViewerProfileEloHistoryPoint & {
   y: number;
 };
 
-export function EloHistoryChart({ points, accentColor }: Props) {
+export function EloHistoryChart({
+  points,
+  contestPoints,
+  accentColor: duelColor,
+}: Props) {
+  const [contest, setContest] = useState(false);
+  const accentColor = contest ? "#38bdf8" : duelColor;
   const [range, setRange] = useState<EloHistoryRange>("6m");
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
 
-  const filteredPoints = getEloHistoryPointsForRange(points, range);
+  const filteredPoints = getEloHistoryPointsForRange(
+    contest ? (contestPoints ?? []) : points,
+    range,
+  );
   const chartPoints = getChartCoordinates(filteredPoints);
   const hoveredPoint =
     chartPoints.find((point) => point.date === hoveredDate) ?? chartPoints.at(-1) ?? null;
@@ -34,127 +44,164 @@ export function EloHistoryChart({ points, accentColor }: Props) {
 
   return (
     <ProfileSection
-      title="Duel rating history"
-      description="Daily Elo changes are grouped into clean time buckets for each selected range."
+      title={contest ? "Contest rating history" : "Duel rating history"}
       actions={
-        <div className="flex flex-wrap gap-2">
-          {ELO_HISTORY_RANGES.map((option) => (
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Rating type">
+          {["Duel", "Contest"].map((label) => (
             <button
-              key={option.id}
               type="button"
-              onClick={() => setRange(option.id)}
+              key={label}
+              aria-pressed={contest === (label === "Contest")}
+              onClick={() => {
+                setContest(label === "Contest");
+                setHoveredDate(null);
+              }}
               className={cn(
-                "app-segment min-h-10 rounded-full px-3.5 text-[12px] font-semibold tracking-[0.16em] uppercase transition-colors",
-                range === option.id && "app-segment-active",
+                "app-segment min-h-9 rounded-xl px-4 text-sm font-medium",
+                contest === (label === "Contest") && "app-segment-active",
               )}
             >
-              {option.label}
+              {label}
             </button>
           ))}
         </div>
       }
     >
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Rating period">
+        {ELO_HISTORY_RANGES.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={range === option.id}
+            onClick={() => setRange(option.id)}
+            className={cn(
+              "app-segment min-h-10 rounded-full px-3.5 text-[12px] font-semibold tracking-[0.16em] uppercase transition-colors",
+              range === option.id && "app-segment-active",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
       {chartPoints.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-white/12 bg-white/3 px-4 py-10 text-center text-[15px] leading-[1.72] tracking-[-0.025em] text-(--app-text-muted)">
-          Elo changes will appear here after rated matches are completed.
+          {contest
+            ? contestPoints === undefined
+              ? "Contest rating history is currently unavailable."
+              : "No rated contests in this period."
+            : "Elo changes will appear here after rated matches are completed."}
         </div>
       ) : (
         <div>
-          <div className="relative h-64 overflow-hidden rounded-[28px] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02))] px-4 py-4 sm:h-78 sm:px-5">
-            <svg
-              viewBox="0 0 100 100"
-              className="h-full w-full overflow-visible"
-              preserveAspectRatio="none"
-            >
-              {[22, 42, 62, 82].map((y) => (
-                <line
-                  key={y}
-                  x1="0"
-                  y1={y}
-                  x2="100"
-                  y2={y}
-                  stroke="rgba(255,255,255,0.08)"
-                  strokeDasharray="0"
-                />
-              ))}
-
-              <path
-                d={createAreaPath(chartPoints)}
-                fill={`url(#elo-fill-${range})`}
-                stroke="none"
-                opacity="0.9"
-              />
-              <path
-                d={createLinePath(chartPoints)}
-                fill="none"
-                stroke={accentColor}
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              <defs>
-                <linearGradient id={`elo-fill-${range}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={accentColor} stopOpacity="0.34" />
-                  <stop offset="100%" stopColor={accentColor} stopOpacity="0.02" />
-                </linearGradient>
-              </defs>
-            </svg>
-
-            {chartPoints.map((point) => (
-              <button
-                key={point.date}
-                type="button"
-                onMouseEnter={() => setHoveredDate(point.date)}
-                onFocus={() => setHoveredDate(point.date)}
-                onMouseLeave={() => setHoveredDate(null)}
-                onBlur={() => setHoveredDate(null)}
-                className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full"
-                style={{
-                  left: `${point.x}%`,
-                  top: `${point.y}%`,
-                }}
-                aria-label={`${formatChartDate(point.date)} ${formatSignedNumber(point.delta)} Elo`}
+          <div className="relative flex flex-col-reverse overflow-hidden rounded-[28px] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02))]">
+            <div className="relative h-44 sm:h-78">
+              <svg
+                viewBox="0 0 100 100"
+                className="h-full w-full overflow-visible"
+                preserveAspectRatio="none"
               >
-                <span
-                  className="absolute inset-1 rounded-full"
-                  style={{
-                    background: accentColor,
-                    boxShadow: `0 0 0 4px ${accentColor}22`,
-                  }}
-                />
-              </button>
-            ))}
+                {[22, 42, 62, 82].map((y) => (
+                  <line
+                    key={y}
+                    x1="0"
+                    y1={y}
+                    x2="100"
+                    y2={y}
+                    stroke="rgba(255,255,255,0.08)"
+                    strokeDasharray="0"
+                  />
+                ))}
 
+                <path
+                  d={createAreaPath(chartPoints)}
+                  fill={`url(#elo-fill-${range})`}
+                  stroke="none"
+                  opacity="0.9"
+                />
+                <path
+                  d={createLinePath(chartPoints)}
+                  fill="none"
+                  stroke={accentColor}
+                  strokeWidth="3"
+                  vectorEffect="non-scaling-stroke"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+
+                <defs>
+                  <linearGradient id={`elo-fill-${range}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={accentColor} stopOpacity="0.34" />
+                    <stop offset="100%" stopColor={accentColor} stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
+              </svg>
+
+              {chartPoints.map((point) => (
+                <button
+                  key={point.date}
+                  type="button"
+                  onMouseEnter={() => setHoveredDate(point.date)}
+                  onFocus={() => setHoveredDate(point.date)}
+                  onMouseLeave={() => setHoveredDate(null)}
+                  onBlur={() => setHoveredDate(null)}
+                  className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                  style={{
+                    left: `${point.x}%`,
+                    top: `${point.y}%`,
+                  }}
+                  aria-label={`${formatChartDate(point.date)} ${formatSignedNumber(point.delta)} Elo`}
+                >
+                  <span
+                    className="absolute inset-1 rounded-full"
+                    style={{
+                      background: accentColor,
+                      boxShadow: `0 0 0 4px ${accentColor}22`,
+                    }}
+                  />
+                </button>
+              ))}
+            </div>
             {hoveredPoint ? (
               <div
-                className="pointer-events-none absolute z-10 min-w-34 -translate-x-1/2 rounded-[20px] border border-white/10 bg-[rgba(7,12,24,0.94)] px-3.5 py-3 shadow-[0_18px_42px_rgba(2,6,23,0.26)] backdrop-blur-xl sm:min-w-42 sm:px-4"
+                className="pointer-events-none grid grid-cols-2 items-center gap-x-1 border-b border-(--app-control-secondary-border) px-3.5 py-3 sm:absolute sm:z-10 sm:block sm:min-w-42 sm:-translate-x-1/2 sm:rounded-[20px] sm:border sm:px-4 sm:shadow-xl sm:backdrop-blur-xl sm:[background:var(--app-panel-bg)]"
                 style={{
                   left: `${clampTooltipPosition(hoveredPoint.x)}%`,
-                  top: `${Math.max(hoveredPoint.y - 16, 8)}%`,
+                  top: hoveredPoint.y >= 50 ? "4%" : undefined,
+                  bottom: hoveredPoint.y < 50 ? "4%" : undefined,
                 }}
               >
-                <div className="font-accent text-[11px] tracking-[0.18em] text-(--app-text-faint) uppercase">
+                <div className="font-accent text-[11px] tracking-[0.18em] text-(--app-text-muted) uppercase">
                   {formatChartDate(hoveredPoint.date)}
                 </div>
-                <div className="mt-2 text-[1.15rem] font-semibold tracking-[-0.05em] text-(--app-text-strong)">
+                <div className="text-[1.15rem] font-semibold tracking-[-0.05em] text-(--app-text-strong) max-sm:text-right sm:mt-2">
                   {hoveredPoint.rating} Elo
                 </div>
                 <div
                   className="mt-1 text-[13px] font-medium tracking-[-0.02em]"
-                  style={{ color: hoveredPoint.delta >= 0 ? "#34d399" : "#f87171" }}
+                  style={{
+                    color:
+                      hoveredPoint.delta >= 0
+                        ? "var(--app-result-positive)"
+                        : "var(--app-result-negative)",
+                  }}
                 >
                   {formatSignedNumber(hoveredPoint.delta)} this period
                 </div>
-                <div className="mt-1 text-[12px] tracking-[-0.02em] text-(--app-text-muted)">
-                  {hoveredPoint.matchesPlayed} rated match
-                  {hoveredPoint.matchesPlayed === 1 ? "" : "es"}
+                <div className="mt-1 text-[12px] tracking-[-0.02em] text-(--app-text-muted) max-sm:text-right">
+                  {hoveredPoint.matchesPlayed} rated{" "}
+                  {contest
+                    ? hoveredPoint.matchesPlayed === 1
+                      ? "contest"
+                      : "contests"
+                    : hoveredPoint.matchesPlayed === 1
+                      ? "match"
+                      : "matches"}
                 </div>
               </div>
             ) : null}
           </div>
 
-          <div className="mt-4 flex items-center justify-between gap-2 text-[11px] tracking-[0.16em] text-(--app-text-faint) uppercase sm:gap-3 sm:text-[12px]">
+          <div className="mt-4 flex items-center justify-between gap-2 text-[11px] tracking-[0.16em] text-(--app-text-muted) uppercase sm:gap-3 sm:text-[12px]">
             {ticks.map((tick) => {
               const point = chartPoints.find((item) => item.date === tick.date);
 

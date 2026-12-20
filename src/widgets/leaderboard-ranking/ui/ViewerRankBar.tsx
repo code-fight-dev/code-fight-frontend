@@ -9,11 +9,12 @@ import type { LeaderboardEntry } from "@/entities/leaderboard";
 import { LeaderboardJumpToMeButton } from "@/features/leaderboard-focus";
 
 type Props = {
+  contest?: boolean;
   entry: LeaderboardEntry;
   onJumpToMe: () => void;
 };
 
-export function ViewerRankBar({ entry, onJumpToMe }: Props) {
+export function ViewerRankBar({ entry, onJumpToMe, contest }: Props) {
   return (
     <div className="relative overflow-x-auto rounded-2xl border border-slate-300/35 bg-white/3 px-4 py-3 shadow-[0_0_0_1px_rgba(148,163,184,0.22),0_12px_28px_rgba(148,163,184,0.12)] sm:pr-36">
       <div className="flex items-center gap-2 text-[11px] tracking-[0.18em] text-(--app-text-faint) uppercase">
@@ -26,7 +27,7 @@ export function ViewerRankBar({ entry, onJumpToMe }: Props) {
           #{formatInteger(entry.rank)}
         </span>
 
-        <TierBadge entry={entry} />
+        {!contest && <TierBadge entry={entry} />}
 
         <LeaderboardAvatar
           avatarUrl={entry.avatarUrl}

@@ -15,6 +15,7 @@ export type LeaderboardEntry = {
 };
 
 export type LeaderboardStats = {
+  ratedContests?: number;
   rankedPlayers: number;
   matchesToday: number;
   averageDailyMatches: number;
@@ -62,6 +63,7 @@ function isLeaderboardEntry(value: unknown): value is LeaderboardEntry {
 function isLeaderboardStats(value: unknown): value is LeaderboardStats {
   return (
     isRecord(value) &&
+    (value.ratedContests === undefined || isNumber(value.ratedContests)) &&
     isNumber(value.rankedPlayers) &&
     isNumber(value.matchesToday) &&
     isNumber(value.averageDailyMatches) &&

@@ -9,14 +9,17 @@ import type { LeaderboardEntry } from "@/entities/leaderboard";
 import { cn } from "@/shared/lib/cn";
 
 type Props = {
+  contest?: boolean;
   items: LeaderboardEntry[];
 };
 
 function PodiumCard({
   entry,
+  contest,
   className,
 }: {
   entry: LeaderboardEntry;
+  contest?: boolean;
   className?: string;
 }) {
   const isTopRank = entry.rank === 1;
@@ -58,7 +61,14 @@ function PodiumCard({
         >
           <Crown className="h-3.5 w-3.5" strokeWidth={2} />#{entry.rank}
         </span>
-        <TierBadge entry={entry} />
+        {contest ? (
+          <span className="text-xs text-(--app-text-muted)">
+            {formatInteger(entry.ratedGames)}{" "}
+            {entry.ratedGames === 1 ? "contest" : "contests"}
+          </span>
+        ) : (
+          <TierBadge entry={entry} />
+        )}
       </div>
 
       <div className="mt-3">
@@ -88,13 +98,14 @@ function PodiumCard({
   );
 }
 
-export function LeaderboardPodium({ items }: Props) {
+export function LeaderboardPodium({ items, contest }: Props) {
   const podiumEntries = items.slice(0, 3);
 
   return (
     <section className="grid gap-3 lg:grid-cols-3">
       {podiumEntries.map((entry) => (
         <PodiumCard
+          contest={contest}
           key={entry.userId}
           entry={entry}
           className={
