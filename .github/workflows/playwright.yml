@@ -1,17 +1,14 @@
 name: Playwright E2E
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: playwright-${{ github.ref }}
+  group: playwright-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -54,13 +51,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: code-fight-dev/code-fight-backend
-          ref: 92d7c20915197666ff58856cc9450a279d99dfda
+          ref: f613a62bc28592845aa9fb74d64e68b6ee8ed7a9
           path: code-fight-backend
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: code-fight-dev/code-fight-judge
-          ref: 298e22e1c0defdc5edf955365439557c571f41e4
+          ref: 70c2be8a9f1f0926ae741c699c99d6e80cf8940e
           path: code-fight-judge
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
