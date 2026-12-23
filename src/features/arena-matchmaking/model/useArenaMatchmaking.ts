@@ -174,15 +174,18 @@ export function useArenaMatchmaking(): UseArenaMatchmakingResult {
     };
   }, [refreshCurrentMatch, viewerId]);
 
+  // The search clock renders every second. Keep both subscriptions independent of it.
+  const handleQueued = useCallback(() => {
+    if (stateRef.current === "idle") {
+      setState("searching");
+      setSearchStartedAt(Date.now());
+    }
+  }, []);
+
   useArenaRealtime({
     viewerId,
     onConnected: setIsSseConnected,
-    onQueued: () => {
-      if (stateRef.current === "idle") {
-        setState("searching");
-        setSearchStartedAt(Date.now());
-      }
-    },
+    onQueued: handleQueued,
     onMatchSnapshot: reconcileMatchSnapshot,
   });
 
@@ -191,12 +194,11 @@ export function useArenaMatchmaking(): UseArenaMatchmakingResult {
     [currentMatch, state, viewerId],
   );
 
-  useArenaPolling({
-    enabled: shouldPoll,
-    onPoll: () => {
-      void refreshCurrentMatch("poll");
-    },
-  });
+  const pollCurrentMatch = useCallback(() => {
+    void refreshCurrentMatch("poll");
+  }, [refreshCurrentMatch]);
+
+  useArenaPolling({ enabled: shouldPoll, onPoll: pollCurrentMatch });
 
   useEffect(() => {
     if (!shouldTickNow(state)) {
